@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-11-27-FE | ULTIMA | Pagos: se ELIMINA el paso de "Programar". Ahora se genera la Orden de Pago DIRECTO desde "Por pagar" (se seleccionan los comprobantes y "Generar orden de pago"). Se quito la solapa "Programados" (los pago_programado que queden aparecen en "Por pagar" y se pueden pagar igual). No requiere SQL. Antes: FASE 2 conciliacion ===== */
+/* ===== BUILD 2026-12-03-FF | ULTIMA | Comprobantes: al abrir "Nuevo comprobante" (o Editar) el modal se posiciona ARRIBA (antes a veces aparecia scrolleado al fondo). No requiere SQL. Antes: se elimino el paso de "Programar" en Pagos ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
    AZUCAPP - Lógica principal
@@ -6240,8 +6240,20 @@ window.abrirNuevoComprobante = async function() {
   CMP_DIST = [{ local: '', cuenta_id: '', monto: '' }];
   renderDistComprobante();
   document.getElementById('cmpBorrarBtn').style.display = 'none';
-  document.getElementById('modalComprobante').classList.add('show');
+  const _mc = document.getElementById('modalComprobante');
+  _mc.classList.add('show');
+  _cmpScrollTop(_mc);
 };
+// Reposiciona el modal arriba de todo al abrir (no deja la vista scrolleada al fondo).
+function _cmpScrollTop(mc) {
+  setTimeout(function(){
+    try {
+      mc.scrollTop = 0;
+      const card = mc.querySelector('.modal-card'); if (card) card.scrollTop = 0;
+      mc.querySelectorAll('.modal-body, .cierre-body').forEach(function(b){ b.scrollTop = 0; });
+    } catch (e) {}
+  }, 0);
+}
 window.abrirEditarComprobante = async function(id) {
   const c = CMP_LISTA.find(function(x){ return x.id === id; });
   if (!c) return;
@@ -6284,7 +6296,9 @@ window.abrirEditarComprobante = async function(id) {
   try { await ensureFirmantes(); } catch (e) {}
   renderDistComprobante();
   document.getElementById('cmpBorrarBtn').style.display = puedeComprobantes() ? '' : 'none';
-  document.getElementById('modalComprobante').classList.add('show');
+  const _mc = document.getElementById('modalComprobante');
+  _mc.classList.add('show');
+  _cmpScrollTop(_mc);
 };
 window.closeComprobante = function() { document.getElementById('modalComprobante').classList.remove('show'); };
 window.cmpOnArchivo = async function(input) {
