@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-03-FF | ULTIMA | Comprobantes: al abrir "Nuevo comprobante" (o Editar) el modal se posiciona ARRIBA (antes a veces aparecia scrolleado al fondo). No requiere SQL. Antes: se elimino el paso de "Programar" en Pagos ===== */
+/* ===== BUILD 2026-12-10-FG | ULTIMA | Plan de cuentas nuevo (Fase 1/carga): el selector de cuenta en TODA la carga (comprobante, comprobante simple, conciliacion, reglas, proveedor) muestra SOLO el plan vigente (oculta el plan viejo/legacy y la cuenta GA); si se abre un comprobante viejo, su cuenta historica se preserva marcada "(historica)". Imputacion solo a nivel subcuenta + Local y Subcuenta obligatorios (ya validado). REQUIERE correr plan_cuentas_nuevo.sql. Antes: modal de comprobante abre arriba ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
    AZUCAPP - Lógica principal
@@ -5606,23 +5606,32 @@ const PROV_COND_IVA = ['Responsable Inscripto', 'Monotributo', 'Exento', 'Consum
 // Opciones de cuenta (CM/CL/GO/GA) desde el plan de cuentas, para la cuenta por defecto del proveedor
 function _cuentaOptionsHTML(selectedId, placeholder) {
   const grupos = ['CM', 'CL', 'GO', 'GA', 'SOCIOS'];
+  const selStr = String(selectedId == null ? '' : selectedId);
+  // Solo el plan vigente (se oculta el plan viejo/legacy y la cuenta GA, que quedan vigente=false).
+  // Si el column 'vigente' no existe aún (antes de correr el SQL), vigente es undefined → se muestran todas.
+  const vig = function(c){ return c.vigente !== false; };
   const porParent = {};
-  PLAN_CUENTAS.forEach(function(c){ if (c.parent_id) (porParent[c.parent_id] = porParent[c.parent_id] || []).push(c); });
+  PLAN_CUENTAS.forEach(function(c){ if (c.parent_id && vig(c)) (porParent[c.parent_id] = porParent[c.parent_id] || []).push(c); });
   let html = '<option value="">' + (placeholder || '— Sin cuenta por defecto —') + '</option>';
+  // Si la cuenta elegida es histórica (de un comprobante viejo), la muestro aparte para no perderla al editar.
+  const selRow = PLAN_CUENTAS.find(function(c){ return String(c.id) === selStr; });
+  if (selRow && selRow.vigente === false) {
+    html += '<option value="' + selRow.id + '" selected>' + esc(_nombreCuenta(selRow.id) + ' (histórica)') + '</option>';
+  }
   grupos.forEach(function(g){
     const gp = PC_GRUPO_PREFIJO[g] || g;
-    PLAN_CUENTAS.filter(function(c){ return c.grupo === g && !c.parent_id; }).sort(function(a,b){ return (a.orden||0)-(b.orden||0); }).forEach(function(c){
+    PLAN_CUENTAS.filter(function(c){ return c.grupo === g && !c.parent_id && vig(c); }).sort(function(a,b){ return (a.orden||0)-(b.orden||0); }).forEach(function(c){
       const hijos = (porParent[c.id] || []).slice().sort(function(a,b){ return (a.orden||0)-(b.orden||0); });
       if (hijos.length) {
         // Cuenta con subcuentas: el rubro genérico NO es elegible; solo las subcuentas.
         html += '<optgroup label="' + esc(gp + ' · ' + c.nombre) + '">';
         hijos.forEach(function(s){
-          const sel2 = String(s.id) === String(selectedId) ? ' selected' : '';
+          const sel2 = String(s.id) === selStr ? ' selected' : '';
           html += '<option value="' + s.id + '"' + sel2 + '>' + esc(gp + ' · ' + c.nombre + ' › ' + s.nombre) + '</option>';
         });
         html += '</optgroup>';
       } else {
-        const sel = String(c.id) === String(selectedId) ? ' selected' : '';
+        const sel = String(c.id) === selStr ? ' selected' : '';
         html += '<option value="' + c.id + '"' + sel + '>' + esc(gp + ' · ' + c.nombre) + '</option>';
       }
     });
@@ -6743,7 +6752,7 @@ function renderPagos() {
           (c.es_simple ? '<button class="btn-ghost" style="padding:3px 7px;color:var(--c-error)" title="Anular" onclick="eliminarComprobante(' + c.id + ', \'pagos\')"><i class="ti ti-trash"></i></button>' : '') +
         '</span>' +
       '</div>' +
-      '<div style="font-size:11px;color:var(--c-sand);margin-top:2px;padding-left:25px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.tipo || '') + (nro ? ' · ' + esc(nro) : '') + (nc ? ' · ' : '') + (nc ? '<span style="color:#4CAF7A">NC</span>' : '') + (imputa ? ' · ' + esc(imputa) : '') + '</div>' +
+      '<div title="' + esc(imputa) + '" style="font-size:11px;color:var(--c-sand);margin-top:2px;padding-left:25px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(c.tipo || '') + (nro ? ' · ' + esc(nro) : '') + (nc ? ' · ' : '') + (nc ? '<span style="color:#4CAF7A">NC</span>' : '') + (imputa ? ' · ' + esc(imputa) : '') + '</div>' +
       ((PAGOS_SALDADO[c.id] || 0) > 0 && ['pendiente_pago', 'pagado_parcial', 'pago_programado'].indexOf(c.estado) >= 0 && (Math.abs(parseFloat(c.total) || 0) - (PAGOS_SALDADO[c.id] || 0)) > 1 ? '<div style="font-size:11px;color:#C87A2C;margin-top:2px;padding-left:25px">Saldo pendiente: <b>' + _cmpMoney(Math.max(0, Math.abs(parseFloat(c.total) || 0) - (PAGOS_SALDADO[c.id] || 0))) + '</b> · pagado ' + _cmpMoney(PAGOS_SALDADO[c.id] || 0) + ' de ' + _cmpMoney(Math.abs(parseFloat(c.total) || 0)) + '</div>' : '') +
       (programado ? '<div style="font-size:11px;color:#3E86C7;margin-top:2px;padding-left:25px">Pago: ' + _pagoFecha(c.fecha_pago) + (c.medio_pago_id ? ' · ' + esc(_nombreMedio(c.medio_pago_id)) : '') + '</div>' : '') +
       (['pago_emitido', 'pago_confirmado', 'pago_completado'].indexOf(c.estado) >= 0 && c.fecha_pago ? '<div style="font-size:11px;color:#3BA55D;margin-top:2px;padding-left:25px">Pagado: ' + _pagoFecha(c.fecha_pago) + (c.medio_pago_id ? ' · ' + esc(_nombreMedio(c.medio_pago_id)) : '') + (c.es_simple ? ' · simple' : '') + '</div>' : '') +
