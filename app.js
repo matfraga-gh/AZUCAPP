@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-10-FH | ULTIMA | Panel de Resultados: corte del plan por periodo — hasta nov/2026 muestra solo las cuentas VIEJAS, desde dic/2026 solo las NUEVAS (CM/CL/GO; VN/GA/SOCIOS siempre). Evita ver las cuentas duplicadas (viejas+nuevas) juntas. El acumulado/YTD usa el plan nuevo. No requiere SQL. Antes: selector de carga con plan vigente ===== */
+/* ===== BUILD 2026-12-10-FI | ULTIMA | GA prorrateo (paso 1/2): nuevo boton "GA · Prorrateo" en Panel de Resultados (Admin) que abre un modal para cargar, por mes y por local operativo, el % del costo de Azuca Admin que absorbe cada uno (deben sumar 100%, se arrastran del mes anterior). REQUIERE correr ga_prorrateo.sql. Falta el paso 2: usar estos % en el calculo del Panel (GA = EBITDA Azuca Admin x %) + consolidado + Deposito Central. Antes: corte del plan por periodo ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
    AZUCAPP - Lógica principal
@@ -12359,14 +12359,18 @@ window.setPvTab = function(tab) {
 function cargarPanelActivo() {
   const filtros = document.getElementById('pvFiltros');
   const gestBtn = document.getElementById('pvGestionBtn');
+  const gaBtn = document.getElementById('pvGaBtn');
   if (PV_TAB === 'fiscal') {
     if (filtros) filtros.style.display = 'none';
     if (gestBtn) gestBtn.style.display = 'none';
+    if (gaBtn) gaBtn.style.display = 'none';
     renderPanelFiscal();
     return;
   }
   if (filtros) filtros.style.display = '';
   if (gestBtn) gestBtn.style.display = (isMaster() || isAdmin()) ? '' : 'none';
+  // El botón de GA · Prorrateo solo en la pestaña Resultados, para Admin/Master.
+  if (gaBtn) gaBtn.style.display = (PV_TAB === 'resultados' && (isMaster() || isAdmin())) ? '' : 'none';
   if (PV_TAB === 'resultados' && puedeVerResultados()) cargarPanelResultados();
   else cargarPanelVentas();
 }
@@ -13167,6 +13171,86 @@ window.abrirGestionEst = function() {
   try { if (typeof cargarObjGest === 'function') cargarObjGest(); } catch (e) {}
 };
 window.cerrarGestionEst = function() { document.getElementById('modalGestionEst').classList.remove('show'); };
+
+// ============ GA · Prorrateo de Azuca Admin (porcentaje por local, por mes) ============
+let GA_MES = '';
+// Locales operativos que reciben GA (se excluyen Transversal, Azuca Admin y Depósito Central).
+function _gaLocales() {
+  const excl = { 'TRANSVERSAL': 1, '1-AZUCA': 1, 'DEPOSITO': 1 };
+  return getLocalesActivos().filter(function(l){ return !excl[l]; });
+}
+window.abrirGA = function() {
+  if (!isMaster() && !isAdmin()) return;
+  const sel = document.getElementById('gaMes');
+  const hoy = new Date(); const ops = [];
+  for (let i = 0; i < 18; i++) {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth() - i, 1);
+    const val = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    if (val < MES_MIN) break;
+    ops.push('<option value="' + val + '">' + MESES_CORTO[d.getMonth()] + ' ' + d.getFullYear() + '</option>');
+  }
+  sel.innerHTML = ops.join('');
+  if (/^\d{4}-\d{2}$/.test(PV_MES)) sel.value = PV_MES;
+  if (!sel.value) sel.selectedIndex = 0;
+  document.getElementById('gaError').textContent = '';
+  document.getElementById('modalGA').classList.add('show');
+  gaCargar();
+};
+window.closeGA = function() { document.getElementById('modalGA').classList.remove('show'); };
+window.gaOnMes = function() { gaCargar(); };
+async function gaCargar() {
+  GA_MES = document.getElementById('gaMes').value;
+  const cont = document.getElementById('gaLista'); cont.innerHTML = '<div class="loading">Cargando...</div>';
+  let map = {}, heredado = false;
+  try {
+    const rows = await api('ga_prorrateo?mes=eq.' + GA_MES + '&select=local,porcentaje') || [];
+    if (rows.length) { rows.forEach(function(r){ map[r.local] = parseFloat(r.porcentaje) || 0; }); }
+    else {
+      const prev = await api('ga_prorrateo?mes=lt.' + GA_MES + '&select=local,porcentaje,mes&order=mes.desc') || [];
+      if (prev.length) { const m0 = prev[0].mes; prev.filter(function(r){ return r.mes === m0; }).forEach(function(r){ map[r.local] = parseFloat(r.porcentaje) || 0; }); heredado = true; }
+    }
+  } catch (e) {}
+  gaRender(map, heredado);
+}
+function gaRender(map, heredado) {
+  const cont = document.getElementById('gaLista');
+  const locs = _gaLocales();
+  let html = heredado ? '<div style="font-size:11.5px;color:#C87A2C;margin-bottom:6px">Heredado del mes anterior — guardá para fijarlo en este mes.</div>' : '';
+  html += locs.map(function(l){
+    const v = (map[l] != null) ? map[l] : '';
+    return '<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--c-cream-border)">' +
+      '<span style="flex:1;min-width:0">' + esc(localLabel(l)) + '</span>' +
+      '<input type="number" min="0" max="100" step="0.01" value="' + v + '" data-local="' + esc(l) + '" oninput="gaCalcSuma()" class="ga-pct" style="width:90px;text-align:right;padding:5px 8px"><span style="color:var(--c-muted)">%</span>' +
+    '</div>';
+  }).join('');
+  cont.innerHTML = html;
+  gaCalcSuma();
+}
+window.gaCalcSuma = function() {
+  let s = 0; document.querySelectorAll('#gaLista .ga-pct').forEach(function(i){ s += parseFloat(i.value) || 0; });
+  s = Math.round(s * 100) / 100;
+  const ok = Math.abs(s - 100) < 0.01;
+  const el = document.getElementById('gaSuma');
+  if (el) el.innerHTML = 'Suma: <span style="color:' + (ok ? '#3BA55D' : '#E5534B') + '">' + s + '%</span>' + (ok ? '' : ' (debe ser 100%)');
+};
+window.guardarGA = async function() {
+  const err = document.getElementById('gaError'); err.textContent = '';
+  const vals = []; let s = 0;
+  document.querySelectorAll('#gaLista .ga-pct').forEach(function(i){ const v = parseFloat(i.value) || 0; s += v; vals.push({ local: i.getAttribute('data-local'), porcentaje: v }); });
+  s = Math.round(s * 100) / 100;
+  if (Math.abs(s - 100) > 0.01) { err.textContent = 'Los porcentajes deben sumar 100% (ahora suman ' + s + '%).'; return; }
+  const btn = document.getElementById('gaGuardarBtn'); btn.disabled = true; const t = btn.textContent; btn.textContent = 'Guardando...';
+  try {
+    for (let k = 0; k < vals.length; k++) {
+      const v = vals[k];
+      const ex = await api('ga_prorrateo?local=eq.' + encodeURIComponent(v.local) + '&mes=eq.' + GA_MES + '&select=id') || [];
+      if (ex.length) await api('ga_prorrateo?id=eq.' + ex[0].id, { method: 'PATCH', body: JSON.stringify({ porcentaje: v.porcentaje, actualizado_en: new Date().toISOString() }) });
+      else await api('ga_prorrateo', { method: 'POST', body: JSON.stringify({ local: v.local, mes: GA_MES, porcentaje: v.porcentaje, creado_por: currentUser ? currentUser.id : null }) });
+    }
+    closeGA(); toast('✓ Prorrateo de GA guardado', 'success');
+  } catch (e) { err.textContent = 'No se pudo guardar: ' + ((e && e.message) || e); }
+  finally { btn.disabled = false; btn.textContent = t; }
+};
 
 function _optsLocalesGest(selm) {
   return _goLocales().map(function(l){ return '<option value="' + esc(l) + '"' + (l === selm ? ' selected' : '') + '>' + esc(localLabel(l)) + '</option>'; }).join('');

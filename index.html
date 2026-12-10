@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261210fh">
+<link rel="stylesheet" href="styles.css?v=20261210fi">
 </head>
 <body>
 
@@ -1755,6 +1755,7 @@
       <button type="button" class="stock-tab" id="pvTabFiscal" data-pvtab="fiscal" onclick="setPvTab('fiscal')" style="display:none">Panel Fiscal</button>
     </div>
     <button type="button" class="btn-ghost" id="pvGestionBtn" onclick="abrirGestionEst()" style="display:none;margin-bottom:12px"><i class="ti ti-settings"></i> Gestión de estadísticas</button>
+    <button type="button" class="btn-ghost" id="pvGaBtn" onclick="abrirGA()" style="display:none;margin-bottom:12px;margin-left:6px"><i class="ti ti-percentage"></i> GA · Prorrateo</button>
     <div class="est-filtros" id="pvFiltros">
       <label class="field" id="pvLocalWrap" style="flex:1;min-width:0"><span class="field-label">Local</span>
         <select id="pvLocal" onchange="onFiltroPanel()"></select>
@@ -2091,6 +2092,26 @@
     <div class="modal-actions">
       <button class="btn-ghost" onclick="closeCategorizar()">Cancelar</button>
       <button class="btn-primary" id="catBtn" onclick="guardarCategorizar()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalGA">
+  <div class="modal-card cierre-card">
+    <div class="modal-header">
+      <h2 class="modal-title">GA · Prorrateo de Azuca Admin</h2>
+      <button class="modal-close" onclick="closeGA()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body cierre-body">
+      <div class="cierre-hint" style="margin-bottom:10px">Definí qué % del costo de Azuca Admin (su EBITDA negativo) absorbe cada local. Los porcentajes deben sumar <b>100%</b>. Se arrastran del mes anterior y podés editarlos.</div>
+      <label class="field"><span class="field-label">Mes</span><select id="gaMes" onchange="gaOnMes()"></select></label>
+      <div id="gaLista" style="margin-top:6px"></div>
+      <div id="gaSuma" style="margin-top:10px;font-weight:700;text-align:right"></div>
+      <div class="login-error" id="gaError"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeGA()">Cancelar</button>
+      <button class="btn-primary" id="gaGuardarBtn" onclick="guardarGA()">Guardar</button>
     </div>
   </div>
 </div>
@@ -3096,6 +3117,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261210fh"></script>
+<script src="app.js?v=20261210fi"></script>
 </body>
 </html>
