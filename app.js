@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-10-FK | ULTIMA | Panel de Resultados: las subcuentas ahora arrancan PLEGADAS; se ve solo la cuenta y se despliegan al hacer clic (flechita). Hace el panel mucho mas corto. No requiere SQL. Antes: GA prorrateo paso 2 + Panel por comprobantes + Deposito Central ===== */
+/* ===== BUILD 2026-12-10-FL | ULTIMA | (1) Panel de Resultados: columnas mas anchas (monto, %, objetivos) y mas separacion para que no se encimen; (2) Carga de comprobante: el selector de CUENTA es mas ancho (se lee la subcuenta completa) y el campo IMPORTE mas angosto. No requiere SQL. Antes: subcuentas plegadas por defecto ===== */
 /* ===== BUILD 2026-12-10-FJ | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
@@ -6131,9 +6131,9 @@ function renderDistComprobante() {
   const cont = document.getElementById('cmpDistLista');
   cont.innerHTML = CMP_DIST.map(function(d, i){
     return '<div class="cmp-dist-row" style="display:flex;gap:5px;margin-bottom:6px;align-items:center">' +
-      '<select class="cmp-d-local" style="flex:1;min-width:0" onchange="cmpActualizarFirmantes()">' + _cmpLocalesOptions(d.local) + '</select>' +
-      '<select class="cmp-d-cuenta" style="flex:1.3;min-width:0">' + _cuentaOptionsHTML(d.cuenta_id, 'Cuenta…') + '</select>' +
-      '<input class="cmp-d-monto" type="text" inputmode="decimal" placeholder="$0,00" value="' + esc(_fmtMoneyStr(d.monto)) + '" style="flex:0 0 110px" oninput="cmpSumaDist()" onfocus="moneyFocus(this)" onblur="moneyBlur(this);cmpSumaDist();cmpAutocompletarResto()">' +
+      '<select class="cmp-d-local" style="flex:0 0 82px;min-width:0" onchange="cmpActualizarFirmantes()">' + _cmpLocalesOptions(d.local) + '</select>' +
+      '<select class="cmp-d-cuenta" style="flex:1;min-width:0">' + _cuentaOptionsHTML(d.cuenta_id, 'Cuenta…') + '</select>' +
+      '<input class="cmp-d-monto" type="text" inputmode="decimal" placeholder="$0,00" value="' + esc(_fmtMoneyStr(d.monto)) + '" style="flex:0 0 88px" oninput="cmpSumaDist()" onfocus="moneyFocus(this)" onblur="moneyBlur(this);cmpSumaDist();cmpAutocompletarResto()">' +
       '<button type="button" class="btn-ghost" style="flex:0 0 auto;padding:4px 7px;color:var(--c-error)" onclick="cmpQuitarLinea(' + i + ')"><i class="ti ti-x"></i></button>' +
     '</div>';
   }).join('');
@@ -12892,26 +12892,26 @@ function renderPanelResultados(agregado, locales, salesByLocal, resByLocal, objP
   const ebObjM = hayObj ? ((cbObjM != null ? cbObjM : VN) - (clObjM || 0) - (goObjM || 0) - (gaObjM || 0)) : null;
   const ebObjPct = (ebObjM != null && VN > 0) ? (ebObjM / VN * 100) : null;
   const cat = function(label, val, base, color, dark, objMonto, objPctVal) {
-    return '<div style="display:flex;align-items:center;gap:4px;background:' + color + ';color:' + (dark ? '#1a1a1a' : '#fff') + ';font-weight:700;padding:8px 10px;border-radius:6px;margin-top:8px">' +
+    return '<div style="display:flex;align-items:center;gap:8px;background:' + color + ';color:' + (dark ? '#1a1a1a' : '#fff') + ';font-weight:700;padding:8px 10px;border-radius:6px;margin-top:8px">' +
       '<span style="flex:1;min-width:0;font-size:11.5px;line-height:1.15">' + label + '</span>' +
-      '<span style="flex:0 0 90px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
-      '<span style="flex:0 0 38px;text-align:right;font-size:11px">' + pcB(val, base) + '</span>' +
-      '<span style="flex:0 0 84px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
-      '<span style="flex:0 0 38px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
+      '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
+      '<span style="flex:0 0 48px;text-align:right;font-size:11px">' + pcB(val, base) + '</span>' +
+      '<span style="flex:0 0 100px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
+      '<span style="flex:0 0 48px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
   };
   const sub = function(label, val) {
     return '<div style="display:flex;align-items:center;gap:4px;padding:4px 10px 4px 18px;border-bottom:1px solid var(--c-cream-border);font-size:12px;color:var(--c-cream)">' +
       '<span style="flex:1;min-width:0;opacity:.85;line-height:1.15">' + esc(label) + '</span>' +
-      '<span style="flex:0 0 90px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
-      '<span style="flex:0 0 38px;text-align:right;opacity:.7;font-size:11px">' + pcB(val, VN) + '</span>' +
-      '<span style="flex:0 0 84px"></span><span style="flex:0 0 38px"></span></div>';
+      '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
+      '<span style="flex:0 0 48px;text-align:right;opacity:.7;font-size:11px">' + pcB(val, VN) + '</span>' +
+      '<span style="flex:0 0 100px"></span><span style="flex:0 0 48px"></span></div>';
   };
   let html = '<div class="est-section-title" style="margin:0 0 8px">' + (esYTD ? 'Acumulado del año (neto)' : 'Resultado del mes (neto)') + '</div>';
   if (agregado) html += '<div class="cierre-hint" style="margin-bottom:8px">Vista consolidada: suma de todos los locales.</div>';
   if (esYTD) html += '<div class="cierre-hint" style="margin-bottom:8px"><i class="ti ti-calendar-stats"></i> Suma de todos los meses cargados del año.</div>';
-  html += '<div style="display:flex;gap:4px;padding:0 10px 3px;font-size:9px;opacity:.5;font-weight:700">' +
-    '<span style="flex:1"></span><span style="flex:0 0 90px;text-align:right">MONTO</span><span style="flex:0 0 38px;text-align:right">%</span>' +
-    '<span style="flex:0 0 84px;text-align:right">$ OBJ</span><span style="flex:0 0 38px;text-align:right">% OBJ</span></div>';
+  html += '<div style="display:flex;gap:8px;padding:0 10px 3px;font-size:9px;opacity:.5;font-weight:700">' +
+    '<span style="flex:1"></span><span style="flex:0 0 112px;text-align:right">MONTO</span><span style="flex:0 0 48px;text-align:right">%</span>' +
+    '<span style="flex:0 0 100px;text-align:right">$ OBJ</span><span style="flex:0 0 48px;text-align:right">% OBJ</span></div>';
   html += cat('VN - Ventas Netas', VN, VN, '#2E7D32', false, (objVN > 0 ? objVN : null), null);
   html += sub('Resto (MD/noche)', vResto) + sub('Mostrador / Eventos / Especiales', vMost + vEventos + vEspeciales) + sub('Dif. facturación mínima', vDif) + sub('Apoyo comercial', vApoyo);
   html += cat('CM - Costo de Mercadería', CM, VN_CM, '#C77DAE', false, cmObjM, oCM);
@@ -12983,31 +12983,31 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
   const ebObjM = hayObj ? ((cbObjM != null ? cbObjM : VN) - (clObjM || 0) - (goObjM || 0) - (gaObjM || 0)) : null;
   const ebObjPct = (ebObjM != null && VN > 0) ? (ebObjM / VN * 100) : null;
   const cat = function(label, val, base, color, dark, objMonto, objPctVal) {
-    return '<div style="display:flex;align-items:center;gap:4px;background:' + color + ';color:' + (dark ? '#1a1a1a' : '#fff') + ';font-weight:700;padding:8px 10px;border-radius:6px;margin-top:8px">' +
+    return '<div style="display:flex;align-items:center;gap:8px;background:' + color + ';color:' + (dark ? '#1a1a1a' : '#fff') + ';font-weight:700;padding:8px 10px;border-radius:6px;margin-top:8px">' +
       '<span style="flex:1;min-width:0;font-size:11.5px;line-height:1.15">' + label + '</span>' +
-      '<span style="flex:0 0 90px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
-      '<span style="flex:0 0 38px;text-align:right;font-size:11px">' + pcB(val, base) + '</span>' +
-      '<span style="flex:0 0 84px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
-      '<span style="flex:0 0 38px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
+      '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
+      '<span style="flex:0 0 48px;text-align:right;font-size:11px">' + pcB(val, base) + '</span>' +
+      '<span style="flex:0 0 100px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
+      '<span style="flex:0 0 48px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
   };
   const cuentaRow = function(c, label, val, tieneSubs) {
     const click = tieneSubs ? ' style="cursor:pointer" onclick="pvToggleSub(' + c.id + ')"' : '';
     const caret = tieneSubs
       ? '<i class="ti ti-chevron-right" id="pvcar-' + c.id + '" style="font-size:13px;opacity:.6;flex:0 0 auto;transition:transform .15s"></i>'
       : '<span style="flex:0 0 13px"></span>';
-    return '<div' + click + ' class="pv-cta-row" style="display:flex;align-items:center;gap:4px;padding:5px 10px 5px 10px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px;color:var(--c-cream)">' +
+    return '<div' + click + ' class="pv-cta-row" style="display:flex;align-items:center;gap:8px;padding:5px 10px 5px 10px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px;color:var(--c-cream)">' +
       caret +
       '<span style="flex:1;min-width:0;line-height:1.15">' + esc(label) + '</span>' +
-      '<span style="flex:0 0 90px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
-      '<span style="flex:0 0 38px;text-align:right;opacity:.7;font-size:11px">' + pcB(val, VN) + '</span>' +
-      '<span style="flex:0 0 84px"></span><span style="flex:0 0 38px"></span></div>';
+      '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
+      '<span style="flex:0 0 48px;text-align:right;opacity:.7;font-size:11px">' + pcB(val, VN) + '</span>' +
+      '<span style="flex:0 0 100px"></span><span style="flex:0 0 48px"></span></div>';
   };
   const sub = function(label, val) {
-    return '<div style="display:flex;align-items:center;gap:4px;padding:4px 10px 4px 26px;border-bottom:1px solid var(--c-cream-border);font-size:11.5px;color:var(--c-cream)">' +
+    return '<div style="display:flex;align-items:center;gap:8px;padding:4px 10px 4px 26px;border-bottom:1px solid var(--c-cream-border);font-size:11.5px;color:var(--c-cream)">' +
       '<span style="flex:1;min-width:0;opacity:.8;line-height:1.15">' + esc(label) + '</span>' +
-      '<span style="flex:0 0 90px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
-      '<span style="flex:0 0 38px;text-align:right;opacity:.6;font-size:11px">' + pcB(val, VN) + '</span>' +
-      '<span style="flex:0 0 84px"></span><span style="flex:0 0 38px"></span></div>';
+      '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
+      '<span style="flex:0 0 48px;text-align:right;opacity:.6;font-size:11px">' + pcB(val, VN) + '</span>' +
+      '<span style="flex:0 0 100px"></span><span style="flex:0 0 48px"></span></div>';
   };
   const bloque = function(g){
     let s = '';
@@ -13029,9 +13029,9 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
   let html = '<div class="est-section-title" style="margin:0 0 8px">' + (esYTD ? 'Acumulado del año (neto)' : 'Resultado del mes (neto)') + '</div>';
   if (agregado) html += '<div class="cierre-hint" style="margin-bottom:8px">Vista consolidada: suma de todos los locales.</div>';
   if (esYTD) html += '<div class="cierre-hint" style="margin-bottom:8px"><i class="ti ti-calendar-stats"></i> Suma de todos los meses cargados del año.</div>';
-  html += '<div style="display:flex;gap:4px;padding:0 10px 3px;font-size:9px;opacity:.5;font-weight:700">' +
-    '<span style="flex:1"></span><span style="flex:0 0 90px;text-align:right">MONTO</span><span style="flex:0 0 38px;text-align:right">%</span>' +
-    '<span style="flex:0 0 84px;text-align:right">$ OBJ</span><span style="flex:0 0 38px;text-align:right">% OBJ</span></div>';
+  html += '<div style="display:flex;gap:8px;padding:0 10px 3px;font-size:9px;opacity:.5;font-weight:700">' +
+    '<span style="flex:1"></span><span style="flex:0 0 112px;text-align:right">MONTO</span><span style="flex:0 0 48px;text-align:right">%</span>' +
+    '<span style="flex:0 0 100px;text-align:right">$ OBJ</span><span style="flex:0 0 48px;text-align:right">% OBJ</span></div>';
   html += cat('VN - Ventas Netas', VN, VN, '#2E7D32', false, (objVN > 0 ? objVN : null), null);
   html += bloque('VN');
   html += cat('CM - Costo de Mercadería', CM, VN_CM, '#C77DAE', false, cmObjM, oCM);
