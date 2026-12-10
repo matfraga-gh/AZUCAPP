@@ -1,4 +1,5 @@
-/* ===== BUILD 2026-12-10-FJ | ULTIMA | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
+/* ===== BUILD 2026-12-10-FK | ULTIMA | Panel de Resultados: las subcuentas ahora arrancan PLEGADAS; se ve solo la cuenta y se despliegan al hacer clic (flechita). Hace el panel mucho mas corto. No requiere SQL. Antes: GA prorrateo paso 2 + Panel por comprobantes + Deposito Central ===== */
+/* ===== BUILD 2026-12-10-FJ | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
    AZUCAPP - Lógica principal
@@ -12937,6 +12938,15 @@ function _planVisiblePanel(c, mesStr) {
   const nuevo = /^\d{4}-\d{2}$/.test(m) ? (m >= '2026-12') : true; // acumulado/YTD u otros: plan nuevo
   return nuevo ? (c.vigente !== false) : (c.vigente === false);
 }
+// Despliega / pliega las subcuentas de una cuenta en el Panel de Resultados.
+window.pvToggleSub = function(cid) {
+  const el = document.getElementById('pvsub-' + cid);
+  const car = document.getElementById('pvcar-' + cid);
+  if (!el) return;
+  const abierto = el.style.display !== 'none';
+  el.style.display = abierto ? 'none' : '';
+  if (car) car.style.transform = abierto ? '' : 'rotate(90deg)';
+};
 function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYTD, gaInfo) {
   objPct = objPct || {};
   const body = document.getElementById('pvBody');
@@ -12980,8 +12990,13 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
       '<span style="flex:0 0 84px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
       '<span style="flex:0 0 38px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
   };
-  const cuentaRow = function(label, val) {
-    return '<div style="display:flex;align-items:center;gap:4px;padding:5px 10px 5px 12px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px;color:var(--c-cream)">' +
+  const cuentaRow = function(c, label, val, tieneSubs) {
+    const click = tieneSubs ? ' style="cursor:pointer" onclick="pvToggleSub(' + c.id + ')"' : '';
+    const caret = tieneSubs
+      ? '<i class="ti ti-chevron-right" id="pvcar-' + c.id + '" style="font-size:13px;opacity:.6;flex:0 0 auto;transition:transform .15s"></i>'
+      : '<span style="flex:0 0 13px"></span>';
+    return '<div' + click + ' class="pv-cta-row" style="display:flex;align-items:center;gap:4px;padding:5px 10px 5px 10px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px;color:var(--c-cream)">' +
+      caret +
       '<span style="flex:1;min-width:0;line-height:1.15">' + esc(label) + '</span>' +
       '<span style="flex:0 0 90px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
       '<span style="flex:0 0 38px;text-align:right;opacity:.7;font-size:11px">' + pcB(val, VN) + '</span>' +
@@ -12999,8 +13014,15 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
     cuentasDe(g).forEach(function(c){
       const val = cuentaTotal(c);
       const inact = (c.activo === false);
-      if (!(inact && Math.abs(val) < 1)) s += cuentaRow(c.nombre + (c.es_automatica ? ' (auto)' : '') + (inact ? ' · inactiva' : ''), val);
-      subsDe(c.id).forEach(function(sc){ const sv = byCuenta[sc.id] || 0; const si = (sc.activo === false); if (si && Math.abs(sv) < 1) return; s += sub('↳ ' + sc.nombre + (si ? ' · inactiva' : ''), sv); });
+      const hijos = subsDe(c.id).filter(function(sc){ const sv = byCuenta[sc.id] || 0; return !(sc.activo === false && Math.abs(sv) < 1); });
+      const tieneSubs = hijos.length > 0;
+      if (!(inact && Math.abs(val) < 1)) s += cuentaRow(c, c.nombre + (c.es_automatica ? ' (auto)' : '') + (inact ? ' · inactiva' : ''), val, tieneSubs);
+      if (tieneSubs) {
+        // Subcuentas plegadas por defecto; se despliegan al tocar la cuenta.
+        s += '<div id="pvsub-' + c.id + '" class="pv-subs" style="display:none">';
+        hijos.forEach(function(sc){ const sv = byCuenta[sc.id] || 0; const si = (sc.activo === false); s += sub('↳ ' + sc.nombre + (si ? ' · inactiva' : ''), sv); });
+        s += '</div>';
+      }
     });
     return s;
   };
