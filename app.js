@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-10-FG | ULTIMA | Plan de cuentas nuevo (Fase 1/carga): el selector de cuenta en TODA la carga (comprobante, comprobante simple, conciliacion, reglas, proveedor) muestra SOLO el plan vigente (oculta el plan viejo/legacy y la cuenta GA); si se abre un comprobante viejo, su cuenta historica se preserva marcada "(historica)". Imputacion solo a nivel subcuenta + Local y Subcuenta obligatorios (ya validado). REQUIERE correr plan_cuentas_nuevo.sql. Antes: modal de comprobante abre arriba ===== */
+/* ===== BUILD 2026-12-10-FH | ULTIMA | Panel de Resultados: corte del plan por periodo — hasta nov/2026 muestra solo las cuentas VIEJAS, desde dic/2026 solo las NUEVAS (CM/CL/GO; VN/GA/SOCIOS siempre). Evita ver las cuentas duplicadas (viejas+nuevas) juntas. El acumulado/YTD usa el plan nuevo. No requiere SQL. Antes: selector de carga con plan vigente ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
    AZUCAPP - Lógica principal
@@ -12865,12 +12865,20 @@ function renderPanelResultados(agregado, locales, salesByLocal, resByLocal, objP
 }
 
 // Panel de Resultados jerárquico (grupo > cuenta > subcuenta) leyendo resultado_cuenta + cierres.
+// Corte del plan de cuentas por período: hasta nov/2026 se muestran las cuentas VIEJAS (legacy),
+// desde dic/2026 las NUEVAS. Solo aplica a CM/CL/GO (VN, GA y SOCIOS se muestran siempre).
+function _planVisiblePanel(c, mesStr) {
+  if (c.grupo !== 'CM' && c.grupo !== 'CL' && c.grupo !== 'GO') return true;
+  const m = String(mesStr || '');
+  const nuevo = /^\d{4}-\d{2}$/.test(m) ? (m >= '2026-12') : true; // acumulado/YTD u otros: plan nuevo
+  return nuevo ? (c.vigente !== false) : (c.vigente === false);
+}
 function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYTD) {
   objPct = objPct || {};
   const body = document.getElementById('pvBody');
   const subs = {}; PLAN_CUENTAS.forEach(function(c){ if (c.parent_id) (subs[c.parent_id] = subs[c.parent_id] || []).push(c); });
-  const cuentasDe = function(g){ return PLAN_CUENTAS.filter(function(c){ return c.grupo === g && !c.parent_id; }).sort(function(a,b){ return (a.orden||0)-(b.orden||0); }); };
-  const subsDe = function(id){ return (subs[id] || []).slice().sort(function(a,b){ return (a.orden||0)-(b.orden||0); }); };
+  const cuentasDe = function(g){ return PLAN_CUENTAS.filter(function(c){ return c.grupo === g && !c.parent_id && _planVisiblePanel(c, PV_MES); }).sort(function(a,b){ return (a.orden||0)-(b.orden||0); }); };
+  const subsDe = function(id){ return (subs[id] || []).filter(function(s){ return _planVisiblePanel(s, PV_MES); }).slice().sort(function(a,b){ return (a.orden||0)-(b.orden||0); }); };
   const cuentaTotal = function(c){
     if (c.es_automatica) return (c.codigo === 'vn_resto') ? comp.resto : (c.codigo === 'vn_mye') ? (comp.most + comp.eventos + comp.especiales) : (byCuenta[c.id] || 0);
     const hijos = subs[c.id] || [];
@@ -13023,14 +13031,14 @@ window.renderPanelNuevo = async function() {
     let html = '';
     ['VN', 'CM', 'CL', 'GO', 'GA'].forEach(function(g){
       html += '<div style="background:' + COL[g] + ';color:#fff;font-weight:700;padding:7px 10px;border-radius:6px;margin-top:10px;display:flex"><span style="flex:1">' + g + '</span><span>' + m(gtotByG[g]) + '</span></div>';
-      PLAN_CUENTAS.filter(function(c){ return c.grupo === g && !c.parent_id; }).forEach(function(c){
+      PLAN_CUENTAS.filter(function(c){ return c.grupo === g && !c.parent_id && _planVisiblePanel(c, PN_MES); }).forEach(function(c){
         let ctot;
         if (c.es_automatica) { ctot = (c.codigo === 'vn_resto') ? d.resto : (c.codigo === 'vn_mye') ? (d.most + d.eventos + d.especiales) : (d.byCuenta[c.id] || 0); }
         else ctot = cuentaTotal(c);
         const inact = (c.activo === false);
         if (inact && Math.abs(ctot) < 1) return;
         html += '<div style="display:flex;padding:5px 10px 5px 14px;border-bottom:1px solid var(--c-cream-border);color:var(--c-cream);font-size:13px"><span style="flex:1">' + esc(c.nombre) + (c.es_automatica ? ' <span style="opacity:.5;font-size:10px">(auto)</span>' : '') + (inact ? ' <span style="opacity:.5;font-size:10px">(inactiva)</span>' : '') + '</span><span>' + m(ctot) + '</span></div>';
-        (subs[c.id] || []).forEach(function(s){
+        (subs[c.id] || []).filter(function(s){ return _planVisiblePanel(s, PN_MES); }).forEach(function(s){
           const stot = d.byCuenta[s.id] || 0; if (s.activo === false && Math.abs(stot) < 1) return;
           html += '<div style="display:flex;padding:3px 10px 3px 30px;border-bottom:1px solid var(--c-cream-border);color:var(--c-cream);opacity:.8;font-size:12px"><span style="flex:1">↳ ' + esc(s.nombre) + '</span><span>' + m(stot) + '</span></div>';
         });
