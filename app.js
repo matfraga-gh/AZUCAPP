@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-10-FI | ULTIMA | GA prorrateo (paso 1/2): nuevo boton "GA · Prorrateo" en Panel de Resultados (Admin) que abre un modal para cargar, por mes y por local operativo, el % del costo de Azuca Admin que absorbe cada uno (deben sumar 100%, se arrastran del mes anterior). REQUIERE correr ga_prorrateo.sql. Falta el paso 2: usar estos % en el calculo del Panel (GA = EBITDA Azuca Admin x %) + consolidado + Deposito Central. Antes: corte del plan por periodo ===== */
+/* ===== BUILD 2026-12-10-FJ | ULTIMA | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
    AZUCAPP - Lógica principal
@@ -6395,6 +6395,8 @@ window.guardarComprobante = async function() {
     if (!dist[i].cuenta_id) { err.textContent = 'Cada línea necesita una cuenta.'; return; }
     // Otros Egresos (fuera del P&L) no lleva local; el resto sí.
     if (!dist[i].local && _socioIds.indexOf(dist[i].cuenta_id) < 0) { err.textContent = 'Cada línea (salvo Otros Egresos) necesita un local.'; return; }
+    // Depósito Central: solo puede imputar a Costo de Mercadería (CM).
+    if (dist[i].local === 'DEPOSITO') { const cc = PLAN_CUENTAS.find(function(c){ return String(c.id) === String(dist[i].cuenta_id); }); if (!cc || cc.grupo !== 'CM') { err.textContent = 'El Depósito Central solo puede imputar a Costo de Mercadería.'; return; } }
   }
   const num = function(id){ return _parseMoney(document.getElementById(id).value); };
   const rec = {
@@ -12746,6 +12748,37 @@ function _pvSemana(fechaStr) {
   const dd = parseInt(String(fechaStr).slice(8, 10), 10) || 1;
   return Math.min(5, Math.floor((dd - 1) / 7) + 1);
 }
+// byCuenta (cuenta_id -> monto firmado) armado desde los COMPROBANTES del mes para un conjunto de locales.
+async function _byCuentaComps(locs, desde, hasta) {
+  const by = {};
+  if (!locs || !locs.length) return by;
+  let comps = [];
+  try { comps = await apiAll('comprobantes?select=id,tipo&estado=neq.anulado&fecha_emision=gte.' + desde + '&fecha_emision=lte.' + hasta) || []; } catch (e) { return by; }
+  if (!comps.length) return by;
+  const tipoById = {}; comps.forEach(function(c){ tipoById[c.id] = c.tipo; });
+  const ids = comps.map(function(c){ return c.id; });
+  const locSet = {}; locs.forEach(function(l){ locSet[l] = 1; });
+  for (let i = 0; i < ids.length; i += 100) {
+    const b = ids.slice(i, i + 100);
+    let d = [];
+    try { d = await api('comprobante_distribuciones?select=comprobante_id,local,cuenta_id,monto&comprobante_id=in.(' + b.join(',') + ')') || []; } catch (e) {}
+    d.forEach(function(x){
+      if (!locSet[x.local]) return;
+      const sgn = cmpEsNC(tipoById[x.comprobante_id]) ? -1 : 1;
+      by[x.cuenta_id] = (by[x.cuenta_id] || 0) + sgn * (parseFloat(x.monto) || 0);
+    });
+  }
+  return by;
+}
+// Suma de egresos operativos (CM + CL + GO) de un byCuenta. Sirve para el pool de GA de Azuca Admin.
+function _egresosCMCLGO(by) {
+  let s = 0;
+  Object.keys(by).forEach(function(cid){
+    const c = PLAN_CUENTAS.find(function(p){ return String(p.id) === String(cid); });
+    if (c && (c.grupo === 'CM' || c.grupo === 'CL' || c.grupo === 'GO')) s += by[cid];
+  });
+  return s;
+}
 
 async function cargarPanelResultados() {
   const body = document.getElementById('pvBody');
@@ -12761,10 +12794,35 @@ async function cargarPanelResultados() {
     const r = _pvRango(PV_MES);
     const cierres = await api('cierres_caja?' + locFilter + '&fecha=gte.' + r.desde + '&fecha=lte.' + r.hasta + '&select=*&order=fecha.asc,id.asc') || [];
     if (!PLAN_CUENTAS.length) { try { PLAN_CUENTAS = await api('plan_cuentas?order=grupo,orden,nombre') || []; } catch (e) {} }
-    const rcRows = esYTD
-      ? (await api('resultado_cuenta?' + locFilter + '&mes=gte.' + _pvAnioYTD(PV_MES) + '-01&mes=lte.' + _pvAnioYTD(PV_MES) + '-12&select=cuenta_id,monto') || [])
-      : (await api('resultado_cuenta?' + locFilter + '&mes=eq.' + PV_MES + '&select=cuenta_id,monto') || []);
-    const byCuenta = {}; rcRows.forEach(function(x){ byCuenta[x.cuenta_id] = (byCuenta[x.cuenta_id] || 0) + (parseFloat(x.monto) || 0); });
+    // Desde 12/2026 (plan nuevo) los egresos salen de los COMPROBANTES; hasta 11/2026 (y YTD), de resultado_cuenta (planilla, historia).
+    const esNuevo = _planVigentePara(PV_MES) && !esYTD;
+    let byCuenta = {}, gaInfo = null;
+    if (esNuevo) {
+      // En consolidado se excluye Azuca Admin (su costo entra como GA prorrateado).
+      const locsByc = agregado ? reales.filter(function(l){ return l !== '1-AZUCA'; }) : [loc];
+      byCuenta = await _byCuentaComps(locsByc, r.desde, r.hasta);
+      // Pool de GA = egresos de Azuca Admin (1-AZUCA) en el mes.
+      const poolBy = await _byCuentaComps(['1-AZUCA'], r.desde, r.hasta);
+      const pool = _egresosCMCLGO(poolBy);
+      let ga = 0;
+      if (agregado) ga = pool;                                   // consolidado: todo el costo de Admin (= suma de shares)
+      else if (loc === '1-AZUCA' || loc === 'DEPOSITO') ga = 0;  // Admin y Depósito no reciben GA
+      else {
+        let pct = 0;
+        try {
+          const pr = await api('ga_prorrateo?local=eq.' + encodeURIComponent(loc) + '&mes=eq.' + PV_MES + '&select=porcentaje') || [];
+          if (pr.length) pct = parseFloat(pr[0].porcentaje) || 0;
+          else { const prev = await api('ga_prorrateo?local=eq.' + encodeURIComponent(loc) + '&mes=lt.' + PV_MES + '&select=porcentaje&order=mes.desc&limit=1') || []; if (prev.length) pct = parseFloat(prev[0].porcentaje) || 0; }
+        } catch (e) {}
+        ga = pct / 100 * pool;
+      }
+      gaInfo = { ga: ga, pool: pool };
+    } else {
+      const rcRows = esYTD
+        ? (await api('resultado_cuenta?' + locFilter + '&mes=gte.' + _pvAnioYTD(PV_MES) + '-01&mes=lte.' + _pvAnioYTD(PV_MES) + '-12&select=cuenta_id,monto') || [])
+        : (await api('resultado_cuenta?' + locFilter + '&mes=eq.' + PV_MES + '&select=cuenta_id,monto') || []);
+      rcRows.forEach(function(x){ byCuenta[x.cuenta_id] = (byCuenta[x.cuenta_id] || 0) + (parseFloat(x.monto) || 0); });
+    }
     const comp = _vnComp(cierres);  // ventas automáticas consolidadas desde los cierres
     // Objetivos (con herencia del mes anterior si no hay del mes actual) — igual que Panel de Ventas
     const _pf = function(x){ const v = parseFloat(x); return isFinite(v) ? v : null; };
@@ -12791,7 +12849,7 @@ async function cargarPanelResultados() {
         if (ob) { objVN = parseFloat(ob.objetivo) || 0; objPct.cm = _pf(ob.obj_cm_pct); objPct.cl = _pf(ob.obj_cl_pct); objPct.go = _pf(ob.obj_go_pct); objPct.ga = _pf(ob.obj_ga_pct); }
       }
     } catch (e) {}
-    renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYTD);
+    renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYTD, gaInfo);
   } catch (e) {
     body.innerHTML = '<div class="empty-list" style="color:var(--c-error)">No se pudieron cargar los datos.</div>';
   }
@@ -12869,6 +12927,8 @@ function renderPanelResultados(agregado, locales, salesByLocal, resByLocal, objP
 }
 
 // Panel de Resultados jerárquico (grupo > cuenta > subcuenta) leyendo resultado_cuenta + cierres.
+// ¿El período (YYYY-MM) usa el plan nuevo? Dic/2026 en adelante. Acumulado/YTD u otros → plan nuevo.
+function _planVigentePara(mesStr) { const m = String(mesStr || ''); return /^\d{4}-\d{2}$/.test(m) ? (m >= '2026-12') : true; }
 // Corte del plan de cuentas por período: hasta nov/2026 se muestran las cuentas VIEJAS (legacy),
 // desde dic/2026 las NUEVAS. Solo aplica a CM/CL/GO (VN, GA y SOCIOS se muestran siempre).
 function _planVisiblePanel(c, mesStr) {
@@ -12877,7 +12937,7 @@ function _planVisiblePanel(c, mesStr) {
   const nuevo = /^\d{4}-\d{2}$/.test(m) ? (m >= '2026-12') : true; // acumulado/YTD u otros: plan nuevo
   return nuevo ? (c.vigente !== false) : (c.vigente === false);
 }
-function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYTD) {
+function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYTD, gaInfo) {
   objPct = objPct || {};
   const body = document.getElementById('pvBody');
   const subs = {}; PLAN_CUENTAS.forEach(function(c){ if (c.parent_id) (subs[c.parent_id] = subs[c.parent_id] || []).push(c); });
@@ -12894,7 +12954,9 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
   const grpTotal = function(g){ return cuentasDe(g).filter(function(c){ return !c.es_automatica; }).reduce(function(s,c){ return s + cuentaTotal(c); }, 0); };
   const VN_CM = comp.resto + comp.most + comp.eventos + comp.especiales;
   const VN = VN_CM + grpTotal('VN');
-  const CM = grpTotal('CM'), CL = grpTotal('CL'), GO = grpTotal('GO'), GA = grpTotal('GA');
+  const CM = grpTotal('CM'), CL = grpTotal('CL'), GO = grpTotal('GO');
+  // GA: desde 12/2026 es el prorrateo del EBITDA de Azuca Admin (gaInfo); antes, la suma de la cuenta GA.
+  const GA = gaInfo ? gaInfo.ga : grpTotal('GA');
   const CB = VN - CM;
   const EBITDA = CB - CL - GO - GA;
   const m = function(v){ return _pvMoney(Math.round(v||0)); };
@@ -12957,8 +13019,8 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
   html += bloque('CL');
   html += cat('GO - Gastos Operativos', GO, VN, '#2D7FC4', false, goObjM, oGO);
   html += bloque('GO');
-  html += cat('GA - Gastos Azuca', GA, VN, '#6FA8DC', false, gaObjM, oGA);
-  html += bloque('GA');
+  html += cat('GA - Gastos Azuca' + (gaInfo ? ' <span style="font-weight:400;font-size:10px;opacity:.85">(prorrateo Azuca Admin)</span>' : ''), GA, VN, '#6FA8DC', false, gaObjM, oGA);
+  if (!gaInfo) html += bloque('GA');
   html += cat('EBITDA <span style="font-weight:400;font-size:10px;opacity:.8">(CB − CL − GO − GA)</span>', EBITDA, VN, '#E8C400', true, ebObjM, ebObjPct);
   html += '<div class="cierre-hint" style="margin-top:12px"><i class="ti ti-info-circle"></i> El % de CM es sobre las ventas con mercadería (Resto + Mostrador + Eventos + Especiales). El % de CB, CL, GO, GA y EBITDA es sobre las Ventas Netas totales. Las VN marcadas (auto) salen de los cierres; el resto se carga en la planilla. Cada cuenta suma sus subcuentas, y cada grupo suma sus cuentas.</div>';
   body.innerHTML = html;
