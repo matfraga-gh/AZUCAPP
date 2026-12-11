@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-11-FP | ULTIMA | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-11-FQ | ULTIMA | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -6427,10 +6427,22 @@ window.guardarComprobante = async function() {
   // Bloqueo de duplicados: mismo proveedor + mismo punto de venta + mismo número (la identidad de la factura, sin importar el importe).
   if (rec.numero) {
     try {
-      const dups = await api('comprobantes?proveedor_id=eq.' + prov.id + '&estado=neq.anulado&select=id,total,punto_venta,numero') || [];
+      const dups = await api('comprobantes?proveedor_id=eq.' + prov.id + '&estado=neq.anulado&select=id,total,punto_venta,numero,estado,es_socios,fecha_emision,tipo') || [];
       const norm = function(v){ return String(v || '').trim().replace(/^0+/, ''); };
       const hit = dups.find(function(x){ return (!CMP_EDIT_ID || x.id !== CMP_EDIT_ID) && norm(x.numero) === norm(rec.numero) && norm(x.punto_venta) === norm(rec.punto_venta); });
-      if (hit) { err.textContent = 'Ya existe un comprobante de este proveedor con el mismo punto de venta y número (' + (rec.punto_venta ? rec.punto_venta + '-' : '') + rec.numero + '). No se cargó para evitar duplicados.'; return; }
+      if (hit) {
+        const soyAdmin = isMaster() || isAdmin();
+        if (hit.es_socios && !soyAdmin) {
+          // La factura existe pero es de una cuenta reservada (Cta Cte Socios) que el editor NO ve en su listado:
+          // sin este aviso parece un bug ("me bloquea pero no lo encuentro").
+          err.textContent = 'Esta factura ya fue cargada por Administración en una cuenta reservada que no figura en tu listado. No hace falta cargarla de nuevo; si creés que es un error, avisale a Paula o Silvina.';
+        } else {
+          const estLbl = (CMP_ESTADOS[hit.estado] && CMP_ESTADOS[hit.estado].label) || hit.estado || '';
+          const fe = hit.fecha_emision ? (' · emitido ' + String(hit.fecha_emision).slice(8, 10) + '/' + String(hit.fecha_emision).slice(5, 7) + '/' + String(hit.fecha_emision).slice(0, 4)) : '';
+          err.textContent = 'Ya existe este comprobante: ' + (hit.tipo ? hit.tipo + ' ' : '') + (hit.punto_venta ? hit.punto_venta + '-' : '') + hit.numero + ' (estado: ' + estLbl + fe + '). No se cargó para evitar duplicados; buscalo en el listado por ese número.';
+        }
+        return;
+      }
     } catch (e) { /* si la verificación falla, seguimos */ }
   }
   const btn = document.getElementById('cmpGuardarBtn'); btn.disabled = true; const t = btn.textContent; btn.textContent = 'Guardando...';
