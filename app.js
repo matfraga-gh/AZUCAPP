@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-11-FQ | ULTIMA | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-11-FQ | ULTIMA | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -12850,7 +12850,7 @@ function renderPanelVentas(cierres, objetivo, evolData, objetivoHeredado, agrega
     (mostradorTotal > 0 ? '<div class="pv-card"><div class="pv-card-label">Ventas mostrador</div><div class="pv-card-valor">' + _pvMoney(mostradorTotal) + '</div><div class="pv-sub">Incluidas en el total. No computan en el promedio por comensal</div></div>' : '') +
   '</div>';
 
-  html += '<div class="pv-obj">';
+  html += '<div class="pv-objcol">';
   html += '<div class="pv-obj-head"><span class="est-section-title">Objetivo ' + perLbl + '</span>';
   if ((isMaster() || isAdmin()) && !agregado) {
     html += '<button class="btn-ghost pv-obj-edit" onclick="abrirObjetivo()"><i class="ti ti-pencil"></i> ' + ((objetivo && !objetivoHeredado) ? 'Editar' : 'Cargar') + '</button>';
@@ -13080,22 +13080,22 @@ function renderPanelResultados(agregado, locales, salesByLocal, resByLocal, objP
       '<span style="flex:1;min-width:0;font-size:11.5px;line-height:1.15">' + label + '</span>' +
       '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
       '<span style="flex:0 0 48px;text-align:right;font-size:11px">' + pcB(val, base) + '</span>' +
-      '<span style="flex:0 0 100px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
-      '<span style="flex:0 0 48px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
+      '<span class="pv-objcol" style="flex:0 0 100px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
+      '<span class="pv-objcol" style="flex:0 0 48px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
   };
   const sub = function(label, val) {
     return '<div style="display:flex;align-items:center;gap:4px;padding:4px 10px 4px 18px;border-bottom:1px solid var(--c-cream-border);font-size:12px;color:var(--c-cream)">' +
       '<span style="flex:1;min-width:0;opacity:.85;line-height:1.15">' + esc(label) + '</span>' +
       '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
       '<span style="flex:0 0 48px;text-align:right;opacity:.7;font-size:11px">' + pcB(val, VN) + '</span>' +
-      '<span style="flex:0 0 100px"></span><span style="flex:0 0 48px"></span></div>';
+      '<span class="pv-objcol" style="flex:0 0 100px"></span><span class="pv-objcol" style="flex:0 0 48px"></span></div>';
   };
   let html = '<div class="est-section-title" style="margin:0 0 8px">' + (esYTD ? 'Acumulado del año (neto)' : 'Resultado del mes (neto)') + '</div>';
   if (agregado) html += '<div class="cierre-hint" style="margin-bottom:8px">Vista consolidada: suma de todos los locales.</div>';
   if (esYTD) html += '<div class="cierre-hint" style="margin-bottom:8px"><i class="ti ti-calendar-stats"></i> Suma de todos los meses cargados del año.</div>';
   html += '<div style="display:flex;gap:8px;padding:0 10px 3px;font-size:9px;opacity:.5;font-weight:700">' +
     '<span style="flex:1"></span><span style="flex:0 0 112px;text-align:right">MONTO</span><span style="flex:0 0 48px;text-align:right">%</span>' +
-    '<span style="flex:0 0 100px;text-align:right">$ OBJ</span><span style="flex:0 0 48px;text-align:right">% OBJ</span></div>';
+    '<span class="pv-objcol" style="flex:0 0 100px;text-align:right">$ OBJ</span><span class="pv-objcol" style="flex:0 0 48px;text-align:right">% OBJ</span></div>';
   html += cat('VN - Ventas Netas', VN, VN, '#2E7D32', false, (objVN > 0 ? objVN : null), null);
   html += sub('Resto (MD/noche)', vResto) + sub('Mostrador / Eventos / Especiales', vMost + vEventos + vEspeciales) + sub('Dif. facturación mínima', vDif) + sub('Apoyo comercial', vApoyo);
   html += cat('CM - Costo de Mercadería', CM, VN_CM, '#C77DAE', false, cmObjM, oCM);
@@ -13172,8 +13172,8 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
       '<span style="flex:1;min-width:0;font-size:11.5px;line-height:1.15">' + label + '</span>' +
       '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
       '<span style="flex:0 0 48px;text-align:right;font-size:11px">' + pcB(val, base) + '</span>' +
-      '<span style="flex:0 0 100px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
-      '<span style="flex:0 0 48px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
+      '<span class="pv-objcol" style="flex:0 0 100px;text-align:right;white-space:nowrap;font-size:10px;opacity:.85">' + (objMonto != null ? m(objMonto) : '—') + '</span>' +
+      '<span class="pv-objcol" style="flex:0 0 48px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
   };
   const cuentaRow = function(c, label, val, tieneSubs) {
     const onclick = tieneSubs ? ' onclick="pvToggleSub(' + c.id + ')"' : '';
@@ -13186,14 +13186,14 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
       '<span style="flex:1;min-width:0;line-height:1.15">' + esc(label) + '</span>' +
       '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
       '<span style="flex:0 0 48px;text-align:right;opacity:.7;font-size:11px">' + pcB(val, VN) + '</span>' +
-      '<span style="flex:0 0 100px"></span><span style="flex:0 0 48px"></span></div>';
+      '<span class="pv-objcol" style="flex:0 0 100px"></span><span class="pv-objcol" style="flex:0 0 48px"></span></div>';
   };
   const sub = function(label, val) {
     return '<div style="display:flex;align-items:center;gap:8px;padding:4px 10px 4px 26px;border-bottom:1px solid var(--c-cream-border);font-size:11.5px;color:var(--c-cream)">' +
       '<span style="flex:1;min-width:0;opacity:.8;line-height:1.15">' + esc(label) + '</span>' +
       '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
       '<span style="flex:0 0 48px;text-align:right;opacity:.6;font-size:11px">' + pcB(val, VN) + '</span>' +
-      '<span style="flex:0 0 100px"></span><span style="flex:0 0 48px"></span></div>';
+      '<span class="pv-objcol" style="flex:0 0 100px"></span><span class="pv-objcol" style="flex:0 0 48px"></span></div>';
   };
   const bloque = function(g){
     let s = '';
@@ -13217,7 +13217,7 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
   if (esYTD) html += '<div class="cierre-hint" style="margin-bottom:8px"><i class="ti ti-calendar-stats"></i> Suma de todos los meses cargados del año.</div>';
   html += '<div style="display:flex;gap:8px;padding:0 10px 3px;font-size:9px;opacity:.5;font-weight:700">' +
     '<span style="flex:1"></span><span style="flex:0 0 112px;text-align:right">MONTO</span><span style="flex:0 0 48px;text-align:right">%</span>' +
-    '<span style="flex:0 0 100px;text-align:right">$ OBJ</span><span style="flex:0 0 48px;text-align:right">% OBJ</span></div>';
+    '<span class="pv-objcol" style="flex:0 0 100px;text-align:right">$ OBJ</span><span class="pv-objcol" style="flex:0 0 48px;text-align:right">% OBJ</span></div>';
   html += cat('VN - Ventas Netas', VN, VN, '#2E7D32', false, (objVN > 0 ? objVN : null), null);
   html += bloque('VN');
   if (dcV) html += cuentaRow({ id: 'dcv' }, 'Ventas internas a locales', dcV, false);

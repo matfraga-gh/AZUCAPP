@@ -3905,3 +3905,7 @@ select option {
 /* Banner de auto-actualización */
 .azu-upd-banner { position:fixed; left:0; right:0; bottom:0; z-index:99999; background:var(--c-rust); color:#fff; padding:11px 14px; text-align:center; font-size:14px; box-shadow:0 -2px 14px rgba(0,0,0,.35); }
 .azu-upd-banner button { margin-left:8px; background:#fff; color:var(--c-rust); border:none; border-radius:8px; padding:5px 14px; font-weight:700; cursor:pointer; }
+
+/* Panel de Resultados: en celular ocultamos las columnas de Objetivo ($OBJ, %OBJ)
+   para dar mas espacio a Nombre, Monto y %. En PC/tablet se ven las 4 columnas. */
+@media (max-width:600px) { .pv-objcol { display:none !important; } }
