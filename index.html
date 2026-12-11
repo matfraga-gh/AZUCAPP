@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261211fn">
+<link rel="stylesheet" href="styles.css?v=20261211fo">
 </head>
 <body>
 
@@ -2096,6 +2096,32 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modalTransfer">
+  <div class="modal-card cierre-card" data-prevent-close style="max-width:720px">
+    <div class="modal-header">
+      <h2 class="modal-title">Transferencia del Depósito</h2>
+      <button class="modal-close" onclick="closeTransfer()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body cierre-body">
+      <div style="display:flex;gap:10px">
+        <label class="field" style="flex:1"><span class="field-label">Local destino</span><select id="trLocal"></select></label>
+        <label class="field" style="flex:0 0 160px"><span class="field-label">Fecha</span><input type="date" id="trFecha"></label>
+      </div>
+      <p class="field-label" style="margin:8px 0 4px">Detalle (artículos)</p>
+      <div id="trItems"></div>
+      <button type="button" class="btn-ghost" style="margin-top:4px" onclick="trAgregarItem()"><i class="ti ti-plus"></i> Agregar artículo</button>
+      <datalist id="trArtList"></datalist>
+      <label class="field" style="margin-top:10px"><span class="field-label">Observaciones (opcional)</span><input type="text" id="trObs" placeholder="Ej.: pedido semanal"></label>
+      <div id="trTotal" style="margin-top:10px;font-weight:700;text-align:right"></div>
+      <div class="login-error" id="trError"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeTransfer()">Cancelar</button>
+      <button class="btn-primary" id="trGuardarBtn" onclick="guardarTransfer()">Guardar y generar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalGA">
   <div class="modal-card cierre-card">
     <div class="modal-header">
@@ -2419,7 +2445,7 @@
       </div>
       <label class="field"><span class="field-label">Total</span><input type="text" inputmode="decimal" id="cmpTotal" placeholder="$0,00" oninput="cmpSumaDist()" onfocus="moneyFocus(this)" onblur="moneyBlur(this);cmpCalcArs();cmpSumaDist()"></label>
 
-      <div class="field-label" style="margin-top:6px">Distribución (local + cuenta + monto)</div>
+      <div class="field-label" style="margin-top:6px">Distribución (local + subcuenta + monto)</div>
       <div id="cmpDistLista"></div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px">
         <button type="button" class="btn-ghost" style="padding:5px 9px" onclick="cmpAgregarLinea()"><i class="ti ti-plus"></i> Agregar línea</button>
@@ -2638,6 +2664,7 @@
       <button class="stock-tab active" data-tab="cargar" onclick="stockCambiarTab('cargar')">Cargar</button>
       <button class="stock-tab" data-tab="articulos" onclick="stockCambiarTab('articulos')">Artículos</button>
       <button class="stock-tab" data-tab="maestro" onclick="stockCambiarTab('maestro')">Maestro</button>
+      <button class="stock-tab" data-tab="transferencias" onclick="stockCambiarTab('transferencias')">Transferencias</button>
       <button class="stock-tab" data-tab="reportes" onclick="stockCambiarTab('reportes')">Reportes</button>
     </div>
     <div id="stockBody"></div>
@@ -3117,6 +3144,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261211fn"></script>
+<script src="app.js?v=20261211fo"></script>
 </body>
 </html>

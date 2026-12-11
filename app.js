@@ -1,4 +1,5 @@
-/* ===== BUILD 2026-12-11-FN | ULTIMA | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
+/* ===== BUILD 2026-12-11-FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
+/* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
 /* ===== BUILD 2026-12-10-FJ | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
@@ -6132,9 +6133,9 @@ function renderDistComprobante() {
   const cont = document.getElementById('cmpDistLista');
   cont.innerHTML = CMP_DIST.map(function(d, i){
     return '<div class="cmp-dist-row" style="display:flex;gap:5px;margin-bottom:6px;align-items:center">' +
-      '<select class="cmp-d-local" style="flex:0 0 82px;min-width:0" onchange="cmpActualizarFirmantes()">' + _cmpLocalesOptions(d.local) + '</select>' +
-      '<select class="cmp-d-cuenta" style="flex:1;min-width:0">' + _cuentaOptionsHTML(d.cuenta_id, 'Cuenta…') + '</select>' +
-      '<input class="cmp-d-monto" type="text" inputmode="decimal" placeholder="$0,00" value="' + esc(_fmtMoneyStr(d.monto)) + '" style="flex:0 0 88px" oninput="cmpSumaDist()" onfocus="moneyFocus(this)" onblur="moneyBlur(this);cmpSumaDist();cmpAutocompletarResto()">' +
+      '<select class="cmp-d-local" style="flex:0 0 76px;min-width:0" onchange="cmpActualizarFirmantes()">' + _cmpLocalesOptions(d.local) + '</select>' +
+      '<select class="cmp-d-cuenta" style="flex:1;min-width:0">' + _cuentaOptionsHTML(d.cuenta_id, 'Subcuenta…') + '</select>' +
+      '<input class="cmp-d-monto" type="text" inputmode="decimal" placeholder="$0" value="' + esc(_fmtMoneyStr(d.monto)) + '" style="flex:0 0 78px" oninput="cmpSumaDist()" onfocus="moneyFocus(this)" onblur="moneyBlur(this);cmpSumaDist();cmpAutocompletarResto()">' +
       '<button type="button" class="btn-ghost" style="flex:0 0 auto;padding:4px 7px;color:var(--c-error)" onclick="cmpQuitarLinea(' + i + ')"><i class="ti ti-x"></i></button>' +
     '</div>';
   }).join('');
@@ -11472,6 +11473,7 @@ function stockRender() {
   const tab = (isMaster() || isAdmin()) ? STOCK_TAB : 'cargar';
   if (tab === 'articulos') stockRenderArticulos();
   else if (tab === 'maestro') stockRenderMaestro();
+  else if (tab === 'transferencias') stockRenderTransfer();
   else if (tab === 'reportes') stockRenderReportes();
   else stockRenderCargar();
 }
@@ -11963,6 +11965,155 @@ window.stockDescargarReporte = function() {
 };
 
 
+
+// ============================================
+// TRANSFERENCIAS DEL DEPÓSITO CENTRAL (a los locales)
+// ============================================
+let TR_ARTS = [], TR_ITEMS = [], TR_LISTA = [];
+function _trLocalesDestino() {
+  const excl = { 'TRANSVERSAL': 1, '1-AZUCA': 1, 'DEPOSITO': 1 };
+  return getLocalesActivos().filter(function(l){ return !excl[l]; });
+}
+async function stockRenderTransfer() {
+  const body = document.getElementById('stockBody');
+  body.innerHTML = '<div class="loading">Cargando...</div>';
+  try { if (!TR_ARTS.length) TR_ARTS = await apiAll('maestro_articulos?activo=eq.true&select=id,nombre,unidad_base,costo_unidad_base,subcuenta_id,actualizado_en&order=nombre.asc') || []; } catch (e) {}
+  try { TR_LISTA = await api('transferencias?select=*&order=creado_en.desc&limit=100') || []; } catch (e) { TR_LISTA = []; }
+  let html = '<button class="btn-primary" style="width:100%;margin-bottom:12px" onclick="abrirTransfer()"><i class="ti ti-arrows-exchange"></i> Nueva transferencia</button>';
+  if (!TR_LISTA.length) { body.innerHTML = html + '<div class="empty-list">Todavía no hay transferencias.</div>'; return; }
+  html += TR_LISTA.map(function(t){
+    return '<div class="ped-card" style="padding:8px 10px;margin-bottom:6px">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+        '<span style="font-weight:700;color:var(--c-cream)">' + esc(t.numero || ('TR-' + t.id)) + ' · ' + esc(localLabel(t.local_destino) || t.local_destino) + '</span>' +
+        '<span style="font-weight:700;color:var(--c-cream);white-space:nowrap">' + _cmpMoney(t.total) + '</span>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:3px">' +
+        '<span style="font-size:11.5px;color:var(--c-sand)">' + _pagoFecha(t.fecha) + (t.observaciones ? ' · ' + esc(t.observaciones) : '') + '</span>' +
+        '<button class="btn-ghost" style="padding:3px 9px;font-size:12px" onclick="trImprimir(' + t.id + ')"><i class="ti ti-printer"></i> Imprimir</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  body.innerHTML = html;
+}
+window.abrirTransfer = function() {
+  TR_ITEMS = [{ articulo_id: '', nombre: '', unidad: '', cantidad: '', precio: '', subcuenta_id: '', costoFecha: '' }];
+  document.getElementById('trLocal').innerHTML = '<option value="">— Elegí el local —</option>' + _trLocalesDestino().map(function(l){ return '<option value="' + esc(l) + '">' + esc(localLabel(l)) + '</option>'; }).join('');
+  document.getElementById('trFecha').value = hoyStr();
+  document.getElementById('trObs').value = '';
+  document.getElementById('trError').textContent = '';
+  document.getElementById('trArtList').innerHTML = TR_ARTS.map(function(a){ return '<option value="' + esc(a.nombre) + '"></option>'; }).join('');
+  trRenderItems();
+  document.getElementById('modalTransfer').classList.add('show');
+};
+window.closeTransfer = function() { document.getElementById('modalTransfer').classList.remove('show'); };
+function trRenderItems() {
+  const cont = document.getElementById('trItems');
+  cont.innerHTML = TR_ITEMS.map(function(it, i){
+    const art = TR_ARTS.find(function(a){ return a.id === it.articulo_id; });
+    const hint = art ? ('último costo ' + _cmpMoney(art.costo_unidad_base) + '/' + esc(art.unidad_base || '') + ' · ' + _pagoFecha(art.actualizado_en)) : 'elegí un artículo';
+    return '<div style="border:1px solid var(--c-cream-border);border-radius:8px;padding:7px;margin-bottom:6px">' +
+      '<input list="trArtList" placeholder="Artículo…" value="' + esc(it.nombre || '') + '" onchange="trSetArt(' + i + ',this.value)" style="width:100%;padding:5px 7px;font-size:12.5px">' +
+      '<div style="font-size:10.5px;color:var(--c-muted);margin:3px 0 5px">' + hint + '</div>' +
+      '<div style="display:flex;gap:6px;align-items:center">' +
+        '<input type="text" inputmode="decimal" placeholder="Cant." value="' + esc(it.cantidad) + '" oninput="trSetCant(' + i + ',this.value)" style="flex:0 0 70px;padding:5px;font-size:12px">' +
+        '<span style="font-size:11px;color:var(--c-muted);flex:0 0 auto">' + esc(it.unidad || '') + '</span>' +
+        '<span style="font-size:11px;color:var(--c-muted);flex:0 0 auto">×</span>' +
+        '<input type="text" inputmode="decimal" placeholder="Precio" value="' + esc(_fmtMoneyStr(it.precio)) + '" oninput="trSetPrecio(' + i + ',this.value)" onfocus="moneyFocus(this)" onblur="moneyBlur(this)" style="flex:1;padding:5px;font-size:12px">' +
+        '<span style="flex:0 0 100px;text-align:right;font-weight:700;font-size:12px">' + _cmpMoney((parseFloat(it.cantidad) || 0) * (parseFloat(it.precio) || 0)) + '</span>' +
+        '<button class="btn-ghost" style="padding:4px 7px;color:var(--c-error);flex:0 0 auto" onclick="trQuitarItem(' + i + ')"><i class="ti ti-x"></i></button>' +
+      '</div></div>';
+  }).join('');
+  trTotal();
+}
+function trTotal() {
+  const t = TR_ITEMS.reduce(function(s, it){ return s + (parseFloat(it.cantidad) || 0) * (parseFloat(it.precio) || 0); }, 0);
+  const el = document.getElementById('trTotal'); if (el) el.innerHTML = 'Total: <b>' + _cmpMoney(t) + '</b>';
+}
+window.trSetArt = function(i, nombre) {
+  const a = TR_ARTS.find(function(x){ return (x.nombre || '').toLowerCase() === (nombre || '').trim().toLowerCase(); });
+  TR_ITEMS[i].nombre = a ? a.nombre : nombre;
+  if (a) { TR_ITEMS[i].articulo_id = a.id; TR_ITEMS[i].unidad = a.unidad_base || ''; TR_ITEMS[i].subcuenta_id = a.subcuenta_id; if (!TR_ITEMS[i].precio) TR_ITEMS[i].precio = a.costo_unidad_base || 0; }
+  else { TR_ITEMS[i].articulo_id = ''; TR_ITEMS[i].subcuenta_id = ''; }
+  trRenderItems();
+};
+window.trSetCant = function(i, v) { TR_ITEMS[i].cantidad = _parseMoney(v); trTotal(); };
+window.trSetPrecio = function(i, v) { TR_ITEMS[i].precio = _parseMoney(v); trTotal(); };
+window.trAgregarItem = function() { TR_ITEMS.push({ articulo_id: '', nombre: '', unidad: '', cantidad: '', precio: '', subcuenta_id: '', costoFecha: '' }); trRenderItems(); };
+window.trQuitarItem = function(i) { TR_ITEMS.splice(i, 1); if (!TR_ITEMS.length) TR_ITEMS.push({ articulo_id: '', nombre: '', unidad: '', cantidad: '', precio: '', subcuenta_id: '' }); trRenderItems(); };
+window.guardarTransfer = async function() {
+  const err = document.getElementById('trError'); err.textContent = '';
+  const local = document.getElementById('trLocal').value;
+  const fecha = document.getElementById('trFecha').value;
+  if (!local) { err.textContent = 'Elegí el local destino.'; return; }
+  if (!fecha) { err.textContent = 'Elegí la fecha.'; return; }
+  const items = TR_ITEMS.filter(function(it){ return it.articulo_id && (parseFloat(it.cantidad) || 0) > 0; }).map(function(it){
+    const cant = parseFloat(it.cantidad) || 0, pre = parseFloat(it.precio) || 0;
+    return { articulo_id: it.articulo_id, nombre: it.nombre, unidad: it.unidad, cantidad: cant, precio_unit: pre, subcuenta_id: it.subcuenta_id || null, monto: Math.round(cant * pre) };
+  });
+  if (!items.length) { err.textContent = 'Agregá al menos un artículo con cantidad.'; return; }
+  const sinSub = items.find(function(it){ return !it.subcuenta_id; });
+  if (sinSub) { err.textContent = 'El artículo "' + (sinSub.nombre || '') + '" no tiene subcuenta en el Maestro. Asignásela primero.'; return; }
+  const total = items.reduce(function(s, it){ return s + it.monto; }, 0);
+  const btn = document.getElementById('trGuardarBtn'); btn.disabled = true; const t0 = btn.textContent; btn.textContent = 'Generando...';
+  try {
+    // Proveedor interno "Depósito Central"
+    let provDC = null;
+    try { const p = await api('proveedores?es_deposito=eq.true&select=id&limit=1') || []; provDC = p[0]; } catch (e) {}
+    if (!provDC) { err.textContent = 'No encuentro el proveedor "Depósito Central". ¿Corriste deposito_central_interno.sql?'; btn.disabled = false; btn.textContent = t0; return; }
+    // 1) Comprobante interno (la "venta" de DC al local)
+    const cab = { tipo: 'Transferencia interna', proveedor_id: provDC.id, fecha_emision: fecha, total: total, neto: total, estado: 'pago_completado', es_interno: true, creado_por: currentUser ? currentUser.id : null };
+    const rc = await api('comprobantes', { method: 'POST', body: JSON.stringify(cab) });
+    const comp = Array.isArray(rc) ? rc[0] : rc;
+    await api('comprobante_distribuciones', { method: 'POST', body: JSON.stringify(items.map(function(it){ return { comprobante_id: comp.id, local: local, cuenta_id: it.subcuenta_id, monto: it.monto }; })) });
+    // 2) Transferencia + número
+    const rt = await api('transferencias', { method: 'POST', body: JSON.stringify({ local_destino: local, fecha: fecha, total: total, comprobante_id: comp.id, observaciones: document.getElementById('trObs').value.trim() || null, creado_por: currentUser ? currentUser.id : null }) });
+    const tr = Array.isArray(rt) ? rt[0] : rt;
+    const numero = 'TR-' + String(tr.id).padStart(5, '0');
+    await api('transferencias?id=eq.' + tr.id, { method: 'PATCH', body: JSON.stringify({ numero: numero }) });
+    await api('comprobantes?id=eq.' + comp.id, { method: 'PATCH', body: JSON.stringify({ numero: numero, punto_venta: 'DC' }) });
+    await api('transferencia_items', { method: 'POST', body: JSON.stringify(items.map(function(it){ return { transferencia_id: tr.id, articulo_id: it.articulo_id, nombre: it.nombre, unidad: it.unidad, cantidad: it.cantidad, precio_unit: it.precio_unit, subcuenta_id: it.subcuenta_id, monto: it.monto }; })) });
+    // 3) Movimiento de stock: baja en Depósito, sube en el local
+    try {
+      const artIds = items.map(function(it){ return it.articulo_id; });
+      let cur = [];
+      if (artIds.length) cur = await api('maestro_stock?articulo_id=in.(' + artIds.join(',') + ')&local=in.(DEPOSITO,' + encodeURIComponent(local) + ')&select=articulo_id,local,cantidad') || [];
+      const k = function(a, l){ return a + '|' + l; }; const cm = {}; cur.forEach(function(r){ cm[k(r.articulo_id, r.local)] = parseFloat(r.cantidad) || 0; });
+      const now = new Date().toISOString(); const ups = [];
+      items.forEach(function(it){
+        ups.push({ articulo_id: it.articulo_id, local: 'DEPOSITO', cantidad: (cm[k(it.articulo_id, 'DEPOSITO')] || 0) - it.cantidad, actualizado_en: now });
+        ups.push({ articulo_id: it.articulo_id, local: local, cantidad: (cm[k(it.articulo_id, local)] || 0) + it.cantidad, actualizado_en: now });
+      });
+      if (ups.length) await api('maestro_stock?on_conflict=articulo_id,local', { method: 'POST', headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(ups) });
+    } catch (e) { /* el stock no frena la transferencia */ }
+    closeTransfer();
+    toast('✓ ' + numero + ' generada', 'success');
+    await stockRenderTransfer();
+    trImprimir(tr.id);
+  } catch (e) { err.textContent = 'No se pudo guardar: ' + ((e && e.message) || e); }
+  finally { btn.disabled = false; btn.textContent = t0; }
+};
+window.trImprimir = async function(id) {
+  let t = null, items = [];
+  try { const r = await api('transferencias?id=eq.' + id + '&select=*') || []; t = r[0]; } catch (e) {}
+  try { items = await api('transferencia_items?transferencia_id=eq.' + id + '&select=*&order=id.asc') || []; } catch (e) {}
+  if (!t) { toast('No se pudo cargar la transferencia', 'error'); return; }
+  const filas = items.map(function(it){
+    return '<tr><td>' + esc(it.nombre || '') + '</td><td style="text-align:right">' + (parseFloat(it.cantidad) || 0) + ' ' + esc(it.unidad || '') + '</td><td style="text-align:right">' + _cmpMoney(it.precio_unit) + '</td><td style="text-align:right">' + _cmpMoney(it.monto) + '</td></tr>';
+  }).join('');
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(t.numero || ('TR-' + t.id)) + '</title>' +
+    '<style>body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;padding:28px;font-size:13px}h1{font-size:18px;margin:0 0 2px}.sub{color:#555;margin:0 0 16px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #ddd;padding:7px 6px;text-align:left}th{background:#f0f0f0;font-size:11px;text-transform:uppercase}tfoot td{font-weight:bold;border-top:2px solid #333}</style></head><body>' +
+    '<h1>Transferencia interna ' + esc(t.numero || ('TR-' + t.id)) + '</h1>' +
+    '<p class="sub">Depósito Central → <b>' + esc(localLabel(t.local_destino) || t.local_destino) + '</b> · Fecha: ' + _pagoFecha(t.fecha) + (t.observaciones ? ' · ' + esc(t.observaciones) : '') + '</p>' +
+    '<table><thead><tr><th>Artículo</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Precio</th><th style="text-align:right">Monto</th></tr></thead>' +
+    '<tbody>' + filas + '</tbody>' +
+    '<tfoot><tr><td colspan="3" style="text-align:right">TOTAL</td><td style="text-align:right">' + _cmpMoney(t.total) + '</td></tr></tfoot></table>' +
+    '<p style="margin-top:28px;color:#555;font-size:11px">Documento interno. No es comprobante fiscal.</p>' +
+    '</body></html>';
+  const w = window.open('', '_blank');
+  if (!w) { toast('Permití las ventanas emergentes para imprimir', 'error'); return; }
+  w.document.open(); w.document.write(html); w.document.close();
+  setTimeout(function(){ try { w.focus(); w.print(); } catch (e) {} }, 300);
+};
 
 // ============================================
 // MIS CIERRES (cierres_caja)
