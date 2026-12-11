@@ -1,4 +1,5 @@
-/* ===== BUILD 2026-12-11-FM | ULTIMA | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
+/* ===== BUILD 2026-12-11-FN | ULTIMA | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
+/* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
 /* ===== BUILD 2026-12-10-FJ | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
@@ -13007,11 +13008,12 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
       '<span style="flex:0 0 48px;text-align:right;font-size:10px;opacity:.85">' + opct(objPctVal) + '</span></div>';
   };
   const cuentaRow = function(c, label, val, tieneSubs) {
-    const click = tieneSubs ? ' style="cursor:pointer" onclick="pvToggleSub(' + c.id + ')"' : '';
+    const onclick = tieneSubs ? ' onclick="pvToggleSub(' + c.id + ')"' : '';
+    const cursor = tieneSubs ? 'cursor:pointer;' : '';
     const caret = tieneSubs
       ? '<i class="ti ti-chevron-right" id="pvcar-' + c.id + '" style="font-size:13px;opacity:.6;flex:0 0 auto;transition:transform .15s"></i>'
       : '<span style="flex:0 0 13px"></span>';
-    return '<div' + click + ' class="pv-cta-row" style="display:flex;align-items:center;gap:8px;padding:5px 10px 5px 10px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px;color:var(--c-cream)">' +
+    return '<div class="pv-cta-row"' + onclick + ' style="' + cursor + 'display:flex;align-items:center;gap:8px;padding:5px 10px 5px 10px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px;color:var(--c-cream)">' +
       caret +
       '<span style="flex:1;min-width:0;line-height:1.15">' + esc(label) + '</span>' +
       '<span style="flex:0 0 112px;text-align:right;white-space:nowrap;font-size:11px">' + m(val) + '</span>' +
