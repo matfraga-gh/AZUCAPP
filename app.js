@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-10-FL | ULTIMA | (1) Panel de Resultados: columnas mas anchas (monto, %, objetivos) y mas separacion para que no se encimen; (2) Carga de comprobante: el selector de CUENTA es mas ancho (se lee la subcuenta completa) y el campo IMPORTE mas angosto. No requiere SQL. Antes: subcuentas plegadas por defecto ===== */
+/* ===== BUILD 2026-12-11-FM | ULTIMA | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
 /* ===== BUILD 2026-12-10-FJ | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
 /* (historial) Deposito C1 (distribucion deposito->locales por Pedidos): en la recepcion del pedido se carga el "costo x unidad" (sugerido del articulo, editable) y se congela por item (requerimiento_items.costo_unitario). Nuevo modulo "Distribucion": costo recibido por local (cantidad recibida x costo) + Excel, en paralelo (no toca el Panel). Requiere deposito_c1.sql. El Deposito Central se agrega como un local mas. Antes: Panel aislado durante pruebas ===== */
 /* ============================================
@@ -5831,7 +5831,7 @@ window.openComprobantes = openComprobantes;
 // Carga el padrón completo de proveedores (para el buscador del formulario), una sola vez.
 async function cmpAsegurarProveedores() {
   if (CMP_PROVEEDORES.length) return;
-  CMP_PROVEEDORES = await apiAll('proveedores?select=id,razon_social,cuit,cuenta_default_id&order=razon_social.asc') || [];
+  CMP_PROVEEDORES = await apiAll('proveedores?select=id,razon_social,cuit,cuenta_default_id,es_deposito&order=razon_social.asc') || [];
   CMP_PROVEEDORES.forEach(function(p){ if (!CMP_PROV_MAP[p.id]) CMP_PROV_MAP[p.id] = p; });
 }
 
@@ -6398,6 +6398,8 @@ window.guardarComprobante = async function() {
     if (!dist[i].local && _socioIds.indexOf(dist[i].cuenta_id) < 0) { err.textContent = 'Cada línea (salvo Otros Egresos) necesita un local.'; return; }
     // Depósito Central: solo puede imputar a Costo de Mercadería (CM).
     if (dist[i].local === 'DEPOSITO') { const cc = PLAN_CUENTAS.find(function(c){ return String(c.id) === String(dist[i].cuenta_id); }); if (!cc || cc.grupo !== 'CM') { err.textContent = 'El Depósito Central solo puede imputar a Costo de Mercadería.'; return; } }
+    // Compra interna (proveedor = Depósito Central): también solo Costo de Mercadería.
+    if (prov.es_deposito) { const cc = PLAN_CUENTAS.find(function(c){ return String(c.id) === String(dist[i].cuenta_id); }); if (!cc || cc.grupo !== 'CM') { err.textContent = 'Una compra al Depósito Central solo puede imputarse a Costo de Mercadería.'; return; } }
   }
   const num = function(id){ return _parseMoney(document.getElementById(id).value); };
   const rec = {
@@ -6416,6 +6418,7 @@ window.guardarComprobante = async function() {
     observaciones: document.getElementById('cmpObs').value.trim() || null,
     adjunto_path: CMP_ADJUNTO_PATH || null,
     es_socios: (function(){ const ids = PLAN_CUENTAS.filter(function(c){ return c.grupo === 'SOCIOS'; }).map(function(c){ return c.id; }); return dist.some(function(d){ return ids.indexOf(d.cuenta_id) >= 0; }); })(),
+    es_interno: !!prov.es_deposito,  // compra interna al Depósito Central (se netea en el consolidado)
     actualizado_en: new Date().toISOString()
   };
   // Bloqueo de duplicados: mismo proveedor + mismo punto de venta + mismo número (la identidad de la factura, sin importar el importe).
@@ -7359,6 +7362,7 @@ window.guardarCompSimple = async function() {
     neto: _n('csNeto') || importe, iva: _n('csIva'), percepciones: _n('csPercep'), otros_imp: _n('csOtros'),
     total: importe, estado: 'aprobacion_pendiente', es_simple: true,
     es_socios: cuentaVal ? socioCuentaIds.indexOf(parseInt(cuentaVal, 10)) >= 0 : false,
+    es_interno: !!(prov && prov.es_deposito),
     medio_pago_id: document.getElementById('csMedio').value ? parseInt(document.getElementById('csMedio').value, 10) : null,
     fecha_pago: document.getElementById('csFecha').value || null,
     adjunto_path: CS_ADJUNTO_PATH || null, observaciones: document.getElementById('csObs').value.trim() || null,
@@ -12750,13 +12754,14 @@ function _pvSemana(fechaStr) {
   return Math.min(5, Math.floor((dd - 1) / 7) + 1);
 }
 // byCuenta (cuenta_id -> monto firmado) armado desde los COMPROBANTES del mes para un conjunto de locales.
-async function _byCuentaComps(locs, desde, hasta) {
+async function _byCuentaComps(locs, desde, hasta, excluirInterno) {
   const by = {};
   if (!locs || !locs.length) return by;
   let comps = [];
-  try { comps = await apiAll('comprobantes?select=id,tipo&estado=neq.anulado&fecha_emision=gte.' + desde + '&fecha_emision=lte.' + hasta) || []; } catch (e) { return by; }
+  try { comps = await apiAll('comprobantes?select=id,tipo,es_interno&estado=neq.anulado&fecha_emision=gte.' + desde + '&fecha_emision=lte.' + hasta) || []; }
+  catch (e) { try { comps = await apiAll('comprobantes?select=id,tipo&estado=neq.anulado&fecha_emision=gte.' + desde + '&fecha_emision=lte.' + hasta) || []; } catch (e2) { return by; } }
   if (!comps.length) return by;
-  const tipoById = {}; comps.forEach(function(c){ tipoById[c.id] = c.tipo; });
+  const tipoById = {}, internoById = {}; comps.forEach(function(c){ tipoById[c.id] = c.tipo; internoById[c.id] = (c.es_interno === true); });
   const ids = comps.map(function(c){ return c.id; });
   const locSet = {}; locs.forEach(function(l){ locSet[l] = 1; });
   for (let i = 0; i < ids.length; i += 100) {
@@ -12765,11 +12770,18 @@ async function _byCuentaComps(locs, desde, hasta) {
     try { d = await api('comprobante_distribuciones?select=comprobante_id,local,cuenta_id,monto&comprobante_id=in.(' + b.join(',') + ')') || []; } catch (e) {}
     d.forEach(function(x){
       if (!locSet[x.local]) return;
+      if (excluirInterno && internoById[x.comprobante_id]) return;  // netea las transferencias internas en el consolidado
       const sgn = cmpEsNC(tipoById[x.comprobante_id]) ? -1 : 1;
       by[x.cuenta_id] = (by[x.cuenta_id] || 0) + sgn * (parseFloat(x.monto) || 0);
     });
   }
   return by;
+}
+// Total de ventas internas del Depósito Central en el mes (= compras internas de los locales a DC).
+async function _ventasInternasDC(desde, hasta) {
+  let comps = [];
+  try { comps = await apiAll('comprobantes?select=id,tipo,total,es_interno&estado=neq.anulado&es_interno=eq.true&fecha_emision=gte.' + desde + '&fecha_emision=lte.' + hasta) || []; } catch (e) { return 0; }
+  return comps.reduce(function(s, c){ const sgn = cmpEsNC(c.tipo) ? -1 : 1; return s + sgn * (parseFloat(c.total) || 0); }, 0);
 }
 // Suma de egresos operativos (CM + CL + GO) de un byCuenta. Sirve para el pool de GA de Azuca Admin.
 function _egresosCMCLGO(by) {
@@ -12799,11 +12811,11 @@ async function cargarPanelResultados() {
     const esNuevo = _planVigentePara(PV_MES) && !esYTD;
     let byCuenta = {}, gaInfo = null;
     if (esNuevo) {
-      // En consolidado se excluye Azuca Admin (su costo entra como GA prorrateado).
+      // En consolidado se excluye Azuca Admin (su costo entra como GA prorrateado) y se netean las transferencias internas de DC.
       const locsByc = agregado ? reales.filter(function(l){ return l !== '1-AZUCA'; }) : [loc];
-      byCuenta = await _byCuentaComps(locsByc, r.desde, r.hasta);
+      byCuenta = await _byCuentaComps(locsByc, r.desde, r.hasta, agregado);
       // Pool de GA = egresos de Azuca Admin (1-AZUCA) en el mes.
-      const poolBy = await _byCuentaComps(['1-AZUCA'], r.desde, r.hasta);
+      const poolBy = await _byCuentaComps(['1-AZUCA'], r.desde, r.hasta, false);
       const pool = _egresosCMCLGO(poolBy);
       let ga = 0;
       if (agregado) ga = pool;                                   // consolidado: todo el costo de Admin (= suma de shares)
@@ -12817,7 +12829,10 @@ async function cargarPanelResultados() {
         } catch (e) {}
         ga = pct / 100 * pool;
       }
-      gaInfo = { ga: ga, pool: pool };
+      // Depósito Central: sus ventas internas a los locales (para mostrar su margen ≈ 0 en su vista).
+      let dcVentas = null;
+      if (!agregado && loc === 'DEPOSITO') dcVentas = await _ventasInternasDC(r.desde, r.hasta);
+      gaInfo = { ga: ga, pool: pool, dcVentas: dcVentas };
     } else {
       const rcRows = esYTD
         ? (await api('resultado_cuenta?' + locFilter + '&mes=gte.' + _pvAnioYTD(PV_MES) + '-01&mes=lte.' + _pvAnioYTD(PV_MES) + '-12&select=cuenta_id,monto') || [])
@@ -12962,8 +12977,9 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
     return (hijos.length && hayData) ? subSum : (byCuenta[c.id] || 0);
   };
   const grpTotal = function(g){ return cuentasDe(g).filter(function(c){ return !c.es_automatica; }).reduce(function(s,c){ return s + cuentaTotal(c); }, 0); };
+  const dcV = (gaInfo && gaInfo.dcVentas != null) ? gaInfo.dcVentas : 0;  // ventas internas del Depósito (solo en su vista)
   const VN_CM = comp.resto + comp.most + comp.eventos + comp.especiales;
-  const VN = VN_CM + grpTotal('VN');
+  const VN = VN_CM + grpTotal('VN') + dcV;
   const CM = grpTotal('CM'), CL = grpTotal('CL'), GO = grpTotal('GO');
   // GA: desde 12/2026 es el prorrateo del EBITDA de Azuca Admin (gaInfo); antes, la suma de la cuenta GA.
   const GA = gaInfo ? gaInfo.ga : grpTotal('GA');
@@ -13034,6 +13050,7 @@ function renderPanelResultadosHier(agregado, byCuenta, comp, objPct, objVN, esYT
     '<span style="flex:0 0 100px;text-align:right">$ OBJ</span><span style="flex:0 0 48px;text-align:right">% OBJ</span></div>';
   html += cat('VN - Ventas Netas', VN, VN, '#2E7D32', false, (objVN > 0 ? objVN : null), null);
   html += bloque('VN');
+  if (dcV) html += cuentaRow({ id: 'dcv' }, 'Ventas internas a locales', dcV, false);
   html += cat('CM - Costo de Mercadería', CM, VN_CM, '#C77DAE', false, cmObjM, oCM);
   html += bloque('CM');
   html += cat('CB - Contribución Bruta <span style="font-weight:400;font-size:10px;opacity:.8">(VN − CM)</span>', CB, VN, '#0E9AA7', false, cbObjM, cbObjPct);
