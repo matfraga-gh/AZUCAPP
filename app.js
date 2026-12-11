@@ -1,4 +1,5 @@
-/* ===== BUILD 2026-12-11-FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
+/* ===== BUILD 2026-12-11-FP | ULTIMA | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
 /* ===== BUILD 2026-12-10-FJ | GA prorrateo (paso 2/2) + Panel por comprobantes + Deposito Central. Desde 12/2026 el Panel de Resultados arma los EGRESOS desde los COMPROBANTES cargados (no de la planilla); el GA de cada local = % x EBITDA(negativo) de Azuca Admin; el consolidado suma los locales con su GA y NO vuelve a restar Azuca Admin (su costo entra una vez como GA); Azuca Admin solo muestra sus egresos (EBITDA negativo). Deposito Central: la carga de comprobantes queda BLOQUEADA a Costo de Mercaderia. Hasta 11/2026 el panel sigue leyendo la planilla (historia intacta). No requiere SQL nuevo. Antes: GA paso 1 (carga de %) ===== */
@@ -5990,7 +5991,7 @@ function _parseMoney(v){ if (v == null) return 0; let s = String(v).trim().repla
 function _fmtMoneyStr(v){ const n = _parseMoney(v); return n ? ('$' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : ''; }
 // Campos de texto de dinero: al entrar se muestran "en crudo" para editar; al salir se formatean.
 window.moneyFocus = function(el){ const n = _parseMoney(el.value); el.value = n ? String(n) : ''; };
-window.moneyBlur = function(el){ el.value = _fmtMoneyStr(el.value); };
+window.moneyBlur = function(el){ const s = (el.value || '').trim(); if (s !== '' && _parseMoney(s) === 0) { el.value = '$0,00'; return; } el.value = _fmtMoneyStr(el.value); };
 window.onBuscarComprobante = function(v){ CMP_Q = (v || '').trim().toLowerCase(); renderComprobantes(); };
 window.onOrdenComprobantes = function(v){ CMP_SORT = v || 'fecha_desc'; renderComprobantes(); };
 window.onFechaComprobante = function(){
@@ -6426,9 +6427,9 @@ window.guardarComprobante = async function() {
   // Bloqueo de duplicados: mismo proveedor + mismo punto de venta + mismo número (la identidad de la factura, sin importar el importe).
   if (rec.numero) {
     try {
-      const dups = await api('comprobantes?proveedor_id=eq.' + prov.id + '&numero=eq.' + encodeURIComponent(rec.numero) + '&select=id,total,punto_venta') || [];
-      const normPv = function(v){ return String(v || '').trim().replace(/^0+/, ''); };
-      const hit = dups.find(function(x){ return (!CMP_EDIT_ID || x.id !== CMP_EDIT_ID) && normPv(x.punto_venta) === normPv(rec.punto_venta); });
+      const dups = await api('comprobantes?proveedor_id=eq.' + prov.id + '&estado=neq.anulado&select=id,total,punto_venta,numero') || [];
+      const norm = function(v){ return String(v || '').trim().replace(/^0+/, ''); };
+      const hit = dups.find(function(x){ return (!CMP_EDIT_ID || x.id !== CMP_EDIT_ID) && norm(x.numero) === norm(rec.numero) && norm(x.punto_venta) === norm(rec.punto_venta); });
       if (hit) { err.textContent = 'Ya existe un comprobante de este proveedor con el mismo punto de venta y número (' + (rec.punto_venta ? rec.punto_venta + '-' : '') + rec.numero + '). No se cargó para evitar duplicados.'; return; }
     } catch (e) { /* si la verificación falla, seguimos */ }
   }
@@ -6468,7 +6469,11 @@ window.guardarComprobante = async function() {
     closeComprobante();
     await openComprobantes();
     toast('✓ Comprobante guardado', 'success');
-  } catch (e) { err.textContent = 'No se pudo guardar: ' + ((e && e.message) || e); }
+  } catch (e) {
+    const msg = ((e && e.message) || String(e) || '');
+    if (/duplicate key|23505|uq_comprobante/i.test(msg)) { err.textContent = 'Ya existe un comprobante de este proveedor con el mismo punto de venta y número. No se cargó para evitar duplicados.'; }
+    else { err.textContent = 'No se pudo guardar: ' + msg; }
+  }
   finally { btn.disabled = false; btn.textContent = t; }
 };
 window.eliminarComprobante = async function(id, refresh) {
@@ -8100,7 +8105,7 @@ window.mfCargarSaldos = function() {
     MF_CUENTAS.filter(function(c){ return c.grupo === g; }).forEach(function(c){
       const prev = (smap[c.id] && (smap[c.id][hoy] != null ? smap[c.id][hoy] : smap[c.id][_mfFechas()[0]]));
       html += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px"><span style="flex:1;font-size:13px;color:var(--c-cream)">' + esc(c.nombre) + ' <span style="color:var(--c-sand);font-size:11px">' + c.moneda + '</span></span>' +
-        '<input type="text" inputmode="decimal" data-cuenta="' + c.id + '" value="' + (prev != null ? esc(_fmtMoneyStr(prev)) : '') + '" placeholder="—" onfocus="moneyFocus(this)" onblur="moneyBlur(this)" style="width:150px;padding:6px;font-size:13px;text-align:right"></div>';
+        '<input type="text" inputmode="decimal" data-cuenta="' + c.id + '" value="' + (prev != null ? esc(_parseMoney(prev) === 0 ? '$0,00' : _fmtMoneyStr(prev)) : '') + '" placeholder="—" onfocus="moneyFocus(this)" onblur="moneyBlur(this)" style="width:150px;padding:6px;font-size:13px;text-align:right"></div>';
     });
   });
   document.getElementById('mfSaldosForm').innerHTML = html;
