@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-14-GB | ULTIMA | Panel agrupado en 4 bloques para navegar mas facil: "Mi espacio", "Operacion del local", "Compras y Deposito" y "Direccion y Administracion" (Insumos quedo en este ultimo). Cada tarjeta respeta sus permisos; un grupo sin tarjetas visibles no aparece, asi que cada encargado sigue viendo solo lo suyo y sus locales. Antes (GA): Fix Paula: al subir la Planilla de Resultados, si una cuenta aparecia repetida para un mismo local/mes, el upsert fallaba con error 500 (ON CONFLICT ... cannot affect row a second time). Ahora se consolidan (se suman) las filas repetidas antes de subir. Antes (FZ): Se elimina la tarjeta "Distribucion" del panel (quedo redundante con el Deposito Central). Incluye FY: Nuevo modulo DEPOSITO CENTRAL (tarjeta propia en el panel): Inventario valorizado del DC, Transferencias de insumos a los locales (se mudaron aca desde Mi Stock) y Desempeño del mes (compras del DC vs transferencias emitidas, por local). Incluye FX | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-14-GC | ULTIMA | Panel en 2 niveles: la pantalla de inicio muestra 4 BOTONES de grupo (Mi espacio, Operacion del local, Compras y Deposito, Direccion y Administracion) y al tocar uno se abren sus modulos, con "Volver". Asi no se ven tantos botones a la vez. Permisos intactos. Antes (GB): Panel agrupado: "Mi espacio", "Operacion del local", "Compras y Deposito" y "Direccion y Administracion" (Insumos quedo en este ultimo). Cada tarjeta respeta sus permisos; un grupo sin tarjetas visibles no aparece, asi que cada encargado sigue viendo solo lo suyo y sus locales. Antes (GA): Fix Paula: al subir la Planilla de Resultados, si una cuenta aparecia repetida para un mismo local/mes, el upsert fallaba con error 500 (ON CONFLICT ... cannot affect row a second time). Ahora se consolidan (se suman) las filas repetidas antes de subir. Antes (FZ): Se elimina la tarjeta "Distribucion" del panel (quedo redundante con el Deposito Central). Incluye FY: Nuevo modulo DEPOSITO CENTRAL (tarjeta propia en el panel): Inventario valorizado del DC, Transferencias de insumos a los locales (se mudaron aca desde Mi Stock) y Desempeño del mes (compras del DC vs transferencias emitidas, por local). Incluye FX | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -957,16 +957,18 @@ window.openMiPerfil = openMiPerfil;
 // Agrupación del panel en 4 bloques (navegación más simple). Cada tarjeta sigue
 // respetando su propio visible()/permisos; un grupo sin tarjetas visibles no aparece.
 const DASH_GRUPOS = [
-  { nombre: 'Mi espacio', ids: ['semana', 'propina', 'misdatos', 'biblioteca'] },
-  { nombre: 'Operación del local', ids: ['cierres', 'reservas', 'eventos', 'recetas', 'pedidos', 'stock'] },
-  { nombre: 'Compras y Depósito', ids: ['comprobantes', 'compsimple', 'proveedores_ed', 'pagos', 'estadocuenta', 'conciliacion', 'depocentral'] },
-  { nombre: 'Dirección y Administración', ids: ['panelventas', 'misfinanzas', 'rosters', 'incidencias', 'insumos', 'admin'] }
+  { nombre: 'Mi espacio', desc: 'Lo tuyo del día a día', icon: 'ti-user', color: '#2E7D32', ids: ['semana', 'propina', 'misdatos', 'biblioteca'] },
+  { nombre: 'Operación del local', desc: 'Cierres, reservas, recetas, pedidos y stock', icon: 'ti-building-store', color: '#C2591F', ids: ['cierres', 'reservas', 'eventos', 'recetas', 'pedidos', 'stock'] },
+  { nombre: 'Compras y Depósito', desc: 'Comprobantes, pagos, proveedores y depósito', icon: 'ti-shopping-cart', color: '#8A6D3B', ids: ['comprobantes', 'compsimple', 'proveedores_ed', 'pagos', 'estadocuenta', 'conciliacion', 'depocentral'] },
+  { nombre: 'Dirección y Administración', desc: 'Estadísticas, finanzas, equipo y configuración', icon: 'ti-chart-pie-2', color: '#3E86C7', ids: ['panelventas', 'misfinanzas', 'rosters', 'incidencias', 'insumos', 'admin'] }
 ];
+let DASH_GRUPO_SEL = null; // null = pantalla de grupos; nº = grupo abierto
+function _dashReservasBadge() {
+  return '<span class="dash-badge" data-badge="reservas" style="display:none;position:absolute;top:8px;right:8px;background:#E23B3B;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;align-items:center;justify-content:center;padding:0 5px;line-height:1"></span>';
+}
 function _dashCardHTML(m, isLastOdd) {
   const fullClass = isLastOdd ? ' full' : '';
-  const badge = (m.id === 'reservas')
-    ? '<span class="dash-badge" data-badge="reservas" style="display:none;position:absolute;top:8px;right:8px;background:#E23B3B;color:#fff;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;align-items:center;justify-content:center;padding:0 5px;line-height:1"></span>'
-    : '';
+  const badge = (m.id === 'reservas') ? _dashReservasBadge() : '';
   return '<button class="dash-card' + fullClass + '" data-module="' + m.id + '" style="position:relative">' + badge +
     '<div class="dash-icon" style="color: ' + m.color + '"><i class="ti ' + m.icon + '"></i></div>' +
     '<div class="dash-title">' + m.title + '</div><div class="dash-desc">' + m.desc + '</div></button>';
@@ -976,27 +978,48 @@ function renderDashboardCards() {
   let visibleModules = MODULES.filter(m => m.visible());
   if (isAuditor()) visibleModules = MODULES.filter(m => m.id === 'panelventas');
   const visById = {}; visibleModules.forEach(m => { visById[m.id] = m; });
-  const usados = {};
+
+  // Grupos que tienen al menos una tarjeta visible (respetando permisos).
+  const gruposVis = DASH_GRUPOS.map(function(g, i){ return { g: g, i: i, mods: g.ids.map(function(id){ return visById[id]; }).filter(Boolean) }; }).filter(function(x){ return x.mods.length; });
+  const enGrupo = DASH_GRUPOS.map(function(g){ return g.ids; }).reduce(function(a, b){ return a.concat(b); }, []);
+  const sueltos = visibleModules.filter(function(m){ return enGrupo.indexOf(m.id) === -1; });
+
   let html = '';
-  DASH_GRUPOS.forEach(g => {
-    const mods = g.ids.map(id => visById[id]).filter(Boolean);
-    mods.forEach(m => { usados[m.id] = true; });
-    if (!mods.length) return;
-    html += '<div class="dash-group-head">' + esc(g.nombre) + '</div>';
-    mods.forEach((m, i) => { html += _dashCardHTML(m, (i === mods.length - 1) && (mods.length % 2 === 1)); });
-  });
-  // Módulos nuevos aún no asignados a un grupo: no se pierden.
-  const sueltos = visibleModules.filter(m => !usados[m.id]);
-  if (sueltos.length) {
-    html += '<div class="dash-group-head">Otros</div>';
-    sueltos.forEach((m, i) => { html += _dashCardHTML(m, (i === sueltos.length - 1) && (sueltos.length % 2 === 1)); });
+  if (DASH_GRUPO_SEL == null) {
+    // Nivel 1: botones de grupo
+    const items = gruposVis.slice();
+    items.forEach(function(x, idx){
+      const isLastOdd = (idx === items.length - 1 + (sueltos.length ? 0 : 0)) && ((items.length + 0) % 2 === 1) && !sueltos.length;
+      const badge = (x.g.ids.indexOf('reservas') >= 0) ? _dashReservasBadge() : '';
+      html += '<button class="dash-card" data-grupo="' + x.i + '" style="position:relative">' + badge +
+        '<div class="dash-icon" style="color: ' + x.g.color + '"><i class="ti ' + x.g.icon + '"></i></div>' +
+        '<div class="dash-title">' + esc(x.g.nombre) + '</div><div class="dash-desc">' + esc(x.g.desc) + '</div></button>';
+    });
+    if (sueltos.length) {
+      const isLastOdd = (items.length % 2 === 1);
+      html += '<button class="dash-card' + (isLastOdd ? '' : '') + '" data-grupo="otros" style="position:relative">' +
+        '<div class="dash-icon" style="color:#8a7d6b"><i class="ti ti-dots"></i></div>' +
+        '<div class="dash-title">Otros</div><div class="dash-desc">Módulos varios</div></button>';
+    }
+  } else {
+    // Nivel 2: módulos del grupo elegido
+    let mods, nombre;
+    if (DASH_GRUPO_SEL === 'otros') { mods = sueltos; nombre = 'Otros'; }
+    else { const gx = gruposVis.find(function(x){ return x.i === DASH_GRUPO_SEL; }); mods = gx ? gx.mods : []; nombre = gx ? gx.g.nombre : ''; }
+    html += '<button class="dash-group-back" data-grupo="volver"><i class="ti ti-arrow-left"></i> Volver</button>';
+    html += '<div class="dash-group-head">' + esc(nombre) + '</div>';
+    mods.forEach(function(m, i){ html += _dashCardHTML(m, (i === mods.length - 1) && (mods.length % 2 === 1)); });
   }
   grid.innerHTML = html;
 
-  grid.querySelectorAll('.dash-card').forEach(card => {
-    card.addEventListener('click', () => {
-      const modId = card.dataset.module;
-      const mod = MODULES.find(m => m.id === modId);
+  grid.querySelectorAll('.dash-card, .dash-group-back').forEach(function(card){
+    card.addEventListener('click', function(){
+      if (card.dataset.grupo != null) {
+        if (card.dataset.grupo === 'volver') { DASH_GRUPO_SEL = null; renderDashboardCards(); }
+        else { DASH_GRUPO_SEL = (card.dataset.grupo === 'otros') ? 'otros' : parseInt(card.dataset.grupo, 10); renderDashboardCards(); window.scrollTo(0, 0); }
+        return;
+      }
+      const mod = MODULES.find(function(m){ return m.id === card.dataset.module; });
       if (mod) mod.action();
     });
   });

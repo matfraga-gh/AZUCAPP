@@ -338,6 +338,8 @@ button {
   border-bottom: 1px solid var(--c-cream-border);
 }
 .dash-group-head:first-child { margin-top: 0; }
+.dash-group-back { grid-column: 1 / -1; background: transparent; border: none; color: var(--c-sand); font-size: 13px; text-align: left; padding: 2px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+.dash-group-back:hover { color: var(--c-cream); }
 
 .dash-card {
   background: var(--c-cream);
