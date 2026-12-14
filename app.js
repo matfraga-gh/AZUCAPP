@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-14-FT | ULTIMA | Pedido de Paula: al cargar un INSUMO ahora la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-14-FU | ULTIMA | Unificacion hacia el Maestro: al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -9673,8 +9673,8 @@ function actualizarCostoUnidad() {
 }
 
 // Llena el selector de Subcuenta del formulario de Insumos desde el plan de cuentas vigente.
-async function insCargarSubcuentas(selectedId) {
-  const sel = document.getElementById('insSubcuenta'); if (!sel) return;
+async function insCargarSubcuentas(selectedId, selId) {
+  const sel = document.getElementById(selId || 'insSubcuenta'); if (!sel) return;
   if (!PLAN_CUENTAS || !PLAN_CUENTAS.length) { try { PLAN_CUENTAS = await api('plan_cuentas?order=grupo,orden,nombre') || []; } catch (e) {} }
   const plan = PLAN_CUENTAS || [];
   const cmap = {}; plan.filter(function(c){ return !c.parent_id; }).forEach(function(c){ cmap[c.id] = c; });
@@ -11956,6 +11956,7 @@ window.abrirNuevoStockArticulo = function() {
   document.getElementById('saUnidad').innerHTML = stockUnidadOptions('unidad');
   document.getElementById('saActivo').checked = true;
   stockLlenarLocalesGrid([]);
+  insCargarSubcuentas('', 'saSubcuenta');
   document.getElementById('saError').textContent = '';
   document.getElementById('modalStockArticulo').classList.add('show');
 };
@@ -11968,6 +11969,12 @@ window.abrirEditarStockArticulo = function(id) {
   document.getElementById('saUnidad').innerHTML = stockUnidadOptions(a.unidad || 'unidad');
   document.getElementById('saActivo').checked = !!a.activo;
   stockLlenarLocalesGrid(a.locales || []);
+  insCargarSubcuentas('', 'saSubcuenta');
+  if (a.maestro_articulo_id) {
+    (async function(){
+      try { const mr = await api('maestro_articulos?id=eq.' + a.maestro_articulo_id + '&select=subcuenta_id') || []; const sc = mr[0] && mr[0].subcuenta_id; const sel = document.getElementById('saSubcuenta'); if (sc && sel) sel.value = String(sc); } catch (e) {}
+    })();
+  }
   document.getElementById('saError').textContent = '';
   document.getElementById('modalStockArticulo').classList.add('show');
 };
@@ -11985,16 +11992,25 @@ window.guardarStockArticulo = async function() {
   const err = document.getElementById('saError'); err.textContent = '';
   const nombre = document.getElementById('saNombre').value.trim();
   if (!nombre) { err.textContent = 'Pon\u00e9 un nombre.'; return; }
+  const subId = (document.getElementById('saSubcuenta') || {}).value || '';
+  if (!subId) { err.textContent = 'Eleg\u00ed la subcuenta: es obligatoria para que el art\u00edculo quede en el plan de cuentas (EERR).'; return; }
+  const unidad = document.getElementById('saUnidad').value.trim() || null;
   const locales = Array.from(document.querySelectorAll('#saLocalesGrid .local-check.activo')).map(el => el.dataset.local);
   const payload = {
     nombre: nombre,
-    unidad: document.getElementById('saUnidad').value.trim() || null,
+    unidad: unidad,
     locales: locales,
     activo: document.getElementById('saActivo').checked
   };
   const btn = document.getElementById('saGuardarBtn');
   btn.disabled = true; const t = btn.textContent; btn.textContent = 'Guardando...';
   try {
+    // El Maestro manda: enlazamos (o creamos) el art\u00edculo del Maestro con su subcuenta y CUA.
+    const _uMap = { unidad: 'u', litros: 'lt', kilos: 'kg' };
+    try {
+      const maestroId = await insVincularMaestro(nombre, _uMap[unidad] || unidad || 'u', null, null, subId);
+      if (maestroId) payload.maestro_articulo_id = maestroId;
+    } catch (e) { console.warn('No se pudo vincular al Maestro:', e); }
     if (STOCK_ART_EDIT) {
       await api('stock_articulos?id=eq.' + STOCK_ART_EDIT, { method: 'PATCH', body: JSON.stringify(payload) });
     } else {

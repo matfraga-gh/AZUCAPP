@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261214ft">
+<link rel="stylesheet" href="styles.css?v=20261214fu">
 </head>
 <body>
 
@@ -758,6 +758,9 @@
         <input type="text" id="saNombre" placeholder="Ej: Copa Riedel Degustazione"></label>
       <label class="field"><span class="field-label">Unidad de control</span>
         <select id="saUnidad"></select></label>
+      <label class="field"><span class="field-label">Subcuenta (plan de cuentas) *</span>
+        <select id="saSubcuenta"><option value="">— Elegí la subcuenta —</option></select>
+        <span class="field-hint">Obligatoria. Enlaza el artículo con el Maestro y el plan de cuentas (para el EERR).</span></label>
       <p class="field-label" style="margin-bottom:6px;">Locales donde se controla</p>
       <div class="locales-grid" id="saLocalesGrid"></div>
       <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:12px;cursor:pointer;">
@@ -3150,6 +3153,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214ft"></script>
+<script src="app.js?v=20261214fu"></script>
 </body>
 </html>
