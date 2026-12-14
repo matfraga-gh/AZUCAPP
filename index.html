@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261214fs">
+<link rel="stylesheet" href="styles.css?v=20261214ft">
 </head>
 <body>
 
@@ -675,6 +675,12 @@
           <label class="form-label">Código HiOPOS (opcional)</label>
           <input type="text" id="insCodigo" class="form-input" placeholder="Ej: AZ-00108" maxlength="40">
         </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Subcuenta (plan de cuentas) *</label>
+        <select id="insSubcuenta" class="form-input"><option value="">— Elegí la subcuenta —</option></select>
+        <div class="form-hint">Obligatoria. Enlaza el insumo con el plan de cuentas (cuenta, rubro y capítulo) para reflejarlo en el EERR.</div>
       </div>
 
       <div class="info-banner" style="margin:8px 0;">
@@ -3144,6 +3150,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214fs"></script>
+<script src="app.js?v=20261214ft"></script>
 </body>
 </html>

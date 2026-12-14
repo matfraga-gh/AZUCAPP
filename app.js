@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-14-FS | ULTIMA | El Maestro de Articulos ahora MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-14-FT | ULTIMA | Pedido de Paula: al cargar un INSUMO ahora la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -9612,6 +9612,23 @@ function openModalInsumo(id) {
     .join('');
   document.getElementById('insSubfamilia').value = ins && ins.subfamilia ? ins.subfamilia : '';
 
+  // Subcuenta (plan de cuentas) — obligatoria; se enlaza al Maestro
+  insCargarSubcuentas('');
+  if (ins) {
+    (async function(){
+      try {
+        const r = await api('ingredientes?id=eq.' + ins.id + '&select=maestro_articulo_id') || [];
+        const mId = r[0] && r[0].maestro_articulo_id;
+        if (mId) {
+          const mr = await api('maestro_articulos?id=eq.' + mId + '&select=subcuenta_id') || [];
+          const sc = mr[0] && mr[0].subcuenta_id;
+          const sel = document.getElementById('insSubcuenta');
+          if (sc && sel) sel.value = String(sc);
+        }
+      } catch (e) { /* preselección best-effort */ }
+    })();
+  }
+
   // Proveedores en el datalist
   const dataListProv = document.getElementById('insProveedorList');
   if (dataListProv) {
@@ -9655,6 +9672,35 @@ function actualizarCostoUnidad() {
   }
 }
 
+// Llena el selector de Subcuenta del formulario de Insumos desde el plan de cuentas vigente.
+async function insCargarSubcuentas(selectedId) {
+  const sel = document.getElementById('insSubcuenta'); if (!sel) return;
+  if (!PLAN_CUENTAS || !PLAN_CUENTAS.length) { try { PLAN_CUENTAS = await api('plan_cuentas?order=grupo,orden,nombre') || []; } catch (e) {} }
+  const plan = PLAN_CUENTAS || [];
+  const cmap = {}; plan.filter(function(c){ return !c.parent_id; }).forEach(function(c){ cmap[c.id] = c; });
+  const subs = plan.filter(function(c){ return c.parent_id && c.vigente !== false; });
+  subs.sort(function(a, b){ const ca = cmap[a.parent_id], cb = cmap[b.parent_id]; return ((ca && ca.nombre) || '').localeCompare((cb && cb.nombre) || '') || (a.nombre || '').localeCompare(b.nombre || ''); });
+  let html = '<option value="">— Elegí la subcuenta —</option>';
+  subs.forEach(function(s){ const c = cmap[s.parent_id]; const lbl = (c ? c.nombre + ' / ' : '') + s.nombre; html += '<option value="' + s.id + '"' + (String(selectedId) === String(s.id) ? ' selected' : '') + '>' + esc(lbl) + '</option>'; });
+  sel.innerHTML = html;
+}
+// Busca el artículo del Maestro por nombre; si no existe, lo crea con su subcuenta y CUA. Devuelve su id.
+async function insVincularMaestro(nombre, unidad, costoUnit, proveedor, subId) {
+  const nom = (nombre || '').trim();
+  let found = null;
+  try { const r = await api('maestro_articulos?nombre=ilike.' + encodeURIComponent(nom) + '&select=id,subcuenta_id&limit=1') || []; found = r[0]; } catch (e) {}
+  if (found) {
+    if (!found.subcuenta_id && subId) { try { await api('maestro_articulos?id=eq.' + found.id, { method: 'PATCH', body: JSON.stringify({ subcuenta_id: parseInt(subId, 10) }) }); } catch (e) {} }
+    return found.id;
+  }
+  if (!MAESTRO_PREFIX || !Object.keys(MAESTRO_PREFIX).length) { try { if (!PLAN_CUENTAS || !PLAN_CUENTAS.length) PLAN_CUENTAS = await api('plan_cuentas?order=grupo,orden,nombre') || []; maConstruirPrefijos(); } catch (e) {} }
+  const payload = { nombre: nom, unidad_base: unidad || null, cant_por_envase: 1, costo_envase: costoUnit || null, costo_unidad_base: costoUnit || null, proveedor: proveedor || null, subcuenta_id: parseInt(subId, 10), activo: true, creado_por: currentUser ? currentUser.id : null, creado_en: new Date().toISOString(), actualizado_en: new Date().toISOString() };
+  const prefijo = MAESTRO_PREFIX[subId];
+  if (prefijo) { try { payload.cua = await maProximoCua(prefijo); } catch (e) {} }
+  const r = await api('maestro_articulos', { method: 'POST', body: JSON.stringify(payload) });
+  const nuevo = Array.isArray(r) ? r[0] : r;
+  return nuevo && nuevo.id;
+}
 async function guardarInsumo(validar) {
   if (!puedeEditarInsumos()) { toast('Solo Master/Admin puede editar insumos', 'error'); return; }
   const nombre = document.getElementById('insNombre').value.trim();
@@ -9665,11 +9711,13 @@ async function guardarInsumo(validar) {
   const proveedor = document.getElementById('insProveedor').value.trim();
   const codigo = document.getElementById('insCodigo').value.trim();
   const subfamilia = document.getElementById('insSubfamilia').value;
+  const subId = (document.getElementById('insSubcuenta') || {}).value || '';
 
   if (!nombre) { toast('Falta el nombre', 'error'); return; }
   if (!unidad) { toast('Falta la unidad base', 'error'); return; }
   if (isNaN(cantidad) || cantidad <= 0) { toast('Cantidad por envase inválida', 'error'); return; }
   if (isNaN(costo) || costo < 0) { toast('Costo inválido', 'error'); return; }
+  if (!subId) { toast('Elegí la subcuenta: es obligatoria para reflejar el insumo en el EERR', 'error'); return; }
 
   const btnVal = document.getElementById('btnInsumoValidar');
   const btnSin = document.getElementById('btnInsumoSinValidar');
@@ -9696,6 +9744,12 @@ async function guardarInsumo(validar) {
   }
 
   try {
+    // El Maestro manda: enlazamos (o creamos) el artículo del Maestro con su subcuenta.
+    const costoUnit = (cantidad > 0) ? Math.round((costo / cantidad) * 100) / 100 : costo;
+    try {
+      const maestroId = await insVincularMaestro(nombre, unidad, costoUnit, proveedor, subId);
+      if (maestroId) body.maestro_articulo_id = maestroId;
+    } catch (e) { console.warn('No se pudo vincular al Maestro:', e); }
     if (INSUMO_EDITANDO) {
       await api(`ingredientes?id=eq.${INSUMO_EDITANDO}`, {
         method: 'PATCH',
