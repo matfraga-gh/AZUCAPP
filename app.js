@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-11-FR | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-14-FS | ULTIMA | El Maestro de Articulos ahora MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -2654,7 +2654,13 @@ async function cargarDatosCosteo() {
   if (COSTEO_CARGADO) return;
   const recs = await apiAll('recetas?select=id,tipo,rendimiento,unidad_rendimiento,precio_venta&order=id') || [];
   const comps = await apiAll('receta_componentes?select=receta_id,tipo_componente,ingrediente_id,sub_receta_id,cantidad,unidad&order=id') || [];
-  const inss = await apiAll('ingredientes?activo=eq.true&select=id,costo,cantidad_por_presentacion,unidad&order=id') || [];
+  const inss = await apiAll('ingredientes?activo=eq.true&select=id,costo,cantidad_por_presentacion,unidad,maestro_articulo_id&order=id') || [];
+  // El Maestro de Artículos es la fuente de costo (el Maestro manda). Traemos su costo por unidad base.
+  let maCost = {};
+  try {
+    const mas = await apiAll('maestro_articulos?select=id,costo_unidad_base,unidad_base') || [];
+    mas.forEach(function(m){ maCost[m.id] = m; });
+  } catch (e) { maCost = {}; }
   const pasos = await apiAll('menu_pasos?select=menu_id,receta_id,orden,opcional&order=menu_id,orden') || [];
   COSTEO_PASOS = {};
   pasos.forEach(p => { (COSTEO_PASOS[p.menu_id] = COSTEO_PASOS[p.menu_id] || []).push(p); });
@@ -2663,7 +2669,16 @@ async function cargarDatosCosteo() {
   COSTEO_COMPS = {};
   comps.forEach(c => { (COSTEO_COMPS[c.receta_id] = COSTEO_COMPS[c.receta_id] || []).push(c); });
   COSTEO_INSUMOS = {};
-  inss.forEach(i => { COSTEO_INSUMOS[i.id] = { costo: i.costo, cant_pres: i.cantidad_por_presentacion, unidad: i.unidad }; });
+  inss.forEach(i => {
+    const m = i.maestro_articulo_id != null ? maCost[i.maestro_articulo_id] : null;
+    if (m && m.costo_unidad_base != null) {
+      // Costo tomado del Maestro de Artículos (por unidad base). cant_pres=1 porque ya es costo por unidad.
+      COSTEO_INSUMOS[i.id] = { costo: m.costo_unidad_base, cant_pres: 1, unidad: m.unidad_base || i.unidad };
+    } else {
+      // Respaldo: ingrediente sin enlace o Maestro sin costo cargado → usa el costo propio del ingrediente.
+      COSTEO_INSUMOS[i.id] = { costo: i.costo, cant_pres: i.cantidad_por_presentacion, unidad: i.unidad };
+    }
+  });
   RECETAS_COSTO_CALC = {};
   const cache = {};
   Object.keys(COSTEO_RECETAS).forEach(id => {
@@ -2692,7 +2707,16 @@ async function cargarRecetas() {
   // 3) Datos para editar: no deben bloquear la lista
   try {
     if (!RECETAS_INSUMOS_VAL.length) {
-      RECETAS_INSUMOS_VAL = await apiAll('ingredientes?validado=eq.true&activo=eq.true&select=id,nombre,unidad,costo,cantidad_por_presentacion&order=nombre.asc') || [];
+      RECETAS_INSUMOS_VAL = await apiAll('ingredientes?validado=eq.true&activo=eq.true&select=id,nombre,unidad,costo,cantidad_por_presentacion,maestro_articulo_id&order=nombre.asc') || [];
+      // El Maestro manda: si el insumo está enlazado, el picker muestra el costo y la unidad del Maestro.
+      try {
+        const _mas = await apiAll('maestro_articulos?select=id,costo_unidad_base,unidad_base') || [];
+        const _mc = {}; _mas.forEach(function(m){ _mc[m.id] = m; });
+        RECETAS_INSUMOS_VAL.forEach(function(ins){
+          const m = ins.maestro_articulo_id != null ? _mc[ins.maestro_articulo_id] : null;
+          if (m && m.costo_unidad_base != null) { ins.costo = m.costo_unidad_base; ins.cantidad_por_presentacion = 1; ins.unidad = m.unidad_base || ins.unidad; }
+        });
+      } catch (e) { /* respaldo: queda el costo propio del ingrediente */ }
     }
     if (!RECETAS_ELAB_PICKER.length) {
       RECETAS_ELAB_PICKER = await apiAll('recetas?tipo=eq.elaboracion&activo=eq.true&select=id,nombre,unidad_rendimiento,rendimiento&order=nombre.asc') || [];
