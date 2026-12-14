@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-14-FX | ULTIMA | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-14-FY | ULTIMA | Nuevo modulo DEPOSITO CENTRAL (tarjeta propia en el panel): Inventario valorizado del DC, Transferencias de insumos a los locales (se mudaron aca desde Mi Stock) y Desempeño del mes (compras del DC vs transferencias emitidas, por local). Incluye FX | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -583,6 +583,15 @@ const MODULES = [
     desc: 'Costo del depósito repartido por local',
     visible: () => isMaster() || isAdmin(),
     action: () => openDistribucion()
+  },
+  {
+    id: 'depocentral',
+    icon: 'ti-building-warehouse',
+    color: '#7A5C34',
+    title: 'Depósito Central',
+    desc: 'Inventario, transferencias y desempeño del DC',
+    visible: () => isMaster() || isAdmin(),
+    action: () => openDepositoCentral()
   },
   {
     id: 'misfinanzas',
@@ -11567,7 +11576,7 @@ function stockRender() {
   const tab = (isMaster() || isAdmin()) ? STOCK_TAB : 'inventario';
   if (tab === 'ingreso') stockRenderIngreso();
   else if (tab === 'maestro') stockRenderMaestro();
-  else if (tab === 'transferencias') stockRenderTransfer();
+  else if (tab === 'transferencias') { TR_TARGET = 'stockBody'; stockRenderTransfer(); }
   else if (tab === 'reportes') stockRenderReportes();
   else stockRenderInventario();
 }
@@ -11590,7 +11599,7 @@ function stockDepLabel(d){ return d === 'DEPOSITO' ? 'Depósito Central' : (LOCA
 async function stockCargarInsumosCache() {
   if (ST_INS_CARGADO) return;
   try {
-    const arts = await apiAll('maestro_articulos?select=id,nombre,formato,unidad_base,cant_por_envase,subcuenta_id&activo=eq.true&order=nombre.asc') || [];
+    const arts = await apiAll('maestro_articulos?select=id,nombre,formato,unidad_base,cant_por_envase,subcuenta_id,costo_unidad_base&activo=eq.true&order=nombre.asc') || [];
     ST_INSUMOS = {}; arts.forEach(function(a){ ST_INSUMOS[a.id] = a; });
     if (!PLAN_CUENTAS || !PLAN_CUENTAS.length) { try { PLAN_CUENTAS = await api('plan_cuentas?order=grupo,orden,nombre') || []; } catch (e) {} }
     ST_SUBC = {};
@@ -12250,13 +12259,84 @@ window.stockDescargarReporte = function() {
 // ============================================
 // TRANSFERENCIAS DEL DEPÓSITO CENTRAL (a los locales)
 // ============================================
-let TR_ARTS = [], TR_ITEMS = [], TR_LISTA = [];
+// ========================================================
+// MODULO DEPOSITO CENTRAL (inventario + transferencias + desempeño)
+// ========================================================
+let DC_TAB = 'inventario';
+async function openDepositoCentral() {
+  if (!(isMaster() || isAdmin())) { showDashboard(); return; }
+  showView('vDepositoCentral');
+  DC_TAB = 'inventario';
+  document.querySelectorAll('#vDepositoCentral .stock-tab').forEach(function(b){ b.classList.toggle('active', b.dataset.dctab === 'inventario'); });
+  await stockCargarInsumosCache();
+  dcRender();
+}
+window.openDepositoCentral = openDepositoCentral;
+window.dcCambiarTab = function(t){ DC_TAB = t; document.querySelectorAll('#vDepositoCentral .stock-tab').forEach(function(b){ b.classList.toggle('active', b.dataset.dctab === t); }); dcRender(); };
+function dcRender() {
+  if (DC_TAB === 'transferencias') { TR_TARGET = 'dcBody'; stockRenderTransfer(); }
+  else if (DC_TAB === 'desempeno') dcRenderDesempeno();
+  else dcRenderInventario();
+}
+async function dcRenderInventario() {
+  const body = document.getElementById('dcBody'); if (!body) return;
+  body.innerHTML = '<div class="loading">Cargando...</div>';
+  let est = [];
+  try { est = await api('stock_estado?deposito=eq.DEPOSITO&select=*') || []; } catch (e) {}
+  est.sort(function(a, b){ return _stockInsNombre(a.articulo_id).localeCompare(_stockInsNombre(b.articulo_id)); });
+  let total = 0;
+  const filas = est.map(function(e){
+    const a = ST_INSUMOS[e.articulo_id] || {};
+    const cant = (e.stock_final != null ? parseFloat(e.stock_final) : parseFloat(e.saldo_inicial)) || 0;
+    const costo = parseFloat(a.costo_unidad_base) || 0;
+    const val = cant * costo; total += val;
+    return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--c-cream-border)">' +
+      '<span style="font-size:12.5px;color:var(--c-cream)">' + esc(_stockInsNombre(e.articulo_id)) + '<br><span style="font-size:10.5px;color:var(--c-muted)">' + fmtCant(cant) + ' ' + esc(a.unidad_base || '') + ' × ' + _cmpMoney(costo) + '</span></span>' +
+      '<span style="font-weight:700;color:var(--c-cream);white-space:nowrap">' + _cmpMoney(val) + '</span></div>';
+  }).join('');
+  body.innerHTML =
+    '<div style="background:rgba(255,255,255,.04);border:1px solid var(--c-cream-border);border-radius:10px;padding:11px 13px;margin-bottom:10px">' +
+      '<div style="font-size:11px;color:var(--c-sand)">Valorizado del inventario del Depósito Central</div>' +
+      '<div style="font-weight:800;color:var(--c-cream);font-size:20px">' + _cmpMoney(total) + '</div>' +
+      '<div style="font-size:11px;color:var(--c-muted)">' + est.length + ' insumos · el conteo se carga en Mi Stock → Inventario</div>' +
+    '</div>' + (est.length ? filas : '<div class="empty-list">El Depósito Central todavía no tiene stock cargado.</div>');
+}
+async function dcRenderDesempeno() {
+  const body = document.getElementById('dcBody'); if (!body) return;
+  body.innerHTML = '<div class="loading">Cargando...</div>';
+  const hoy = hoyStr(); const desde = hoy.slice(0, 7) + '-01';
+  let trans = [], comprasDC = 0, transTotal = 0; const porLocal = {};
+  try { trans = await api('transferencias?fecha=gte.' + desde + '&select=local_destino,total,fecha') || []; } catch (e) {}
+  trans.forEach(function(t){ transTotal += parseFloat(t.total) || 0; porLocal[t.local_destino] = (porLocal[t.local_destino] || 0) + (parseFloat(t.total) || 0); });
+  // compras del DC del mes (comprobantes con distribución al DEPOSITO, no internas)
+  try {
+    const comps = await api("comprobantes?fecha_emision=gte." + desde + "&estado=neq.anulado&es_interno=not.is.true&select=id,tipo") || [];
+    const ids = comps.map(function(c){ return c.id; });
+    if (ids.length) {
+      let dists = [];
+      for (let i = 0; i < ids.length; i += 100) { const ch = ids.slice(i, i + 100); dists = dists.concat(await api('comprobante_distribuciones?comprobante_id=in.(' + ch.join(',') + ')&local=eq.DEPOSITO&select=monto') || []); }
+      dists.forEach(function(d){ comprasDC += parseFloat(d.monto) || 0; });
+    }
+  } catch (e) {}
+  const mesNom = (typeof _mfMesNombre === 'function') ? _mfMesNombre(hoy.slice(0, 7)) : hoy.slice(0, 7);
+  body.innerHTML =
+    '<div class="cierre-hint" style="margin-bottom:10px">Desempeño del mes: ' + esc(mesNom) + '</div>' +
+    '<div style="display:flex;gap:8px;margin-bottom:12px">' +
+      '<div style="flex:1;background:rgba(255,255,255,.04);border:1px solid var(--c-cream-border);border-radius:10px;padding:10px"><div style="font-size:11px;color:var(--c-sand)">Compras del DC</div><div style="font-weight:800;color:var(--c-cream);font-size:17px">' + _cmpMoney(comprasDC) + '</div></div>' +
+      '<div style="flex:1;background:rgba(255,255,255,.04);border:1px solid var(--c-cream-border);border-radius:10px;padding:10px"><div style="font-size:11px;color:var(--c-sand)">Transferencias emitidas</div><div style="font-weight:800;color:var(--c-cream);font-size:17px">' + _cmpMoney(transTotal) + '</div></div>' +
+    '</div>' +
+    '<div style="font-size:12px;color:var(--c-sand);margin-bottom:5px">Transferido por local</div>' +
+    (Object.keys(porLocal).length ? Object.keys(porLocal).sort().map(function(l){ return '<div style="display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px"><span>' + esc(localLabel(l) || l) + '</span><b>' + _cmpMoney(porLocal[l]) + '</b></div>'; }).join('') : '<div class="empty-list">Sin transferencias este mes.</div>');
+}
+
+let TR_ARTS = [], TR_ITEMS = [], TR_LISTA = [], TR_TARGET = 'stockBody';
 function _trLocalesDestino() {
   const excl = { 'TRANSVERSAL': 1, '1-AZUCA': 1, 'DEPOSITO': 1 };
   return getLocalesActivos().filter(function(l){ return !excl[l]; });
 }
 async function stockRenderTransfer() {
-  const body = document.getElementById('stockBody');
+  const body = document.getElementById(TR_TARGET) || document.getElementById('stockBody');
+  if (!body) return;
   body.innerHTML = '<div class="loading">Cargando...</div>';
   try { if (!TR_ARTS.length) TR_ARTS = await apiAll('maestro_articulos?activo=eq.true&select=id,nombre,unidad_base,costo_unidad_base,subcuenta_id,actualizado_en&order=nombre.asc') || []; } catch (e) {}
   try { TR_LISTA = await api('transferencias?select=*&order=creado_en.desc&limit=100') || []; } catch (e) { TR_LISTA = []; }

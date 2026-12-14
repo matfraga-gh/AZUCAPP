@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261214fx">
+<link rel="stylesheet" href="styles.css?v=20261214fy">
 </head>
 <body>
 
@@ -2686,10 +2686,27 @@
       <button class="stock-tab active" data-tab="inventario" onclick="stockCambiarTab('inventario')">Inventario</button>
       <button class="stock-tab" data-tab="ingreso" onclick="stockCambiarTab('ingreso')">Ingreso</button>
       <button class="stock-tab" data-tab="maestro" onclick="stockCambiarTab('maestro')">Insumos</button>
-      <button class="stock-tab" data-tab="transferencias" onclick="stockCambiarTab('transferencias')">Transferencias</button>
       <button class="stock-tab" data-tab="reportes" onclick="stockCambiarTab('reportes')">Reportes</button>
     </div>
     <div id="stockBody"></div>
+  </div>
+</div>
+
+<div id="vDepositoCentral" class="view">
+  <div class="module-wrap">
+    <div class="module-header">
+      <button class="btn-back" onclick="showDashboard()" aria-label="Volver"><i class="ti ti-arrow-left"></i></button>
+      <div class="module-title-block">
+        <div class="module-title">Depósito Central</div>
+        <div class="module-subtitle">Inventario, transferencias y desempeño</div>
+      </div>
+    </div>
+    <div class="stock-tabs">
+      <button class="stock-tab active" data-dctab="inventario" onclick="dcCambiarTab('inventario')">Inventario</button>
+      <button class="stock-tab" data-dctab="transferencias" onclick="dcCambiarTab('transferencias')">Transferencias</button>
+      <button class="stock-tab" data-dctab="desempeno" onclick="dcCambiarTab('desempeno')">Desempeño</button>
+    </div>
+    <div id="dcBody"></div>
   </div>
 </div>
 
@@ -3166,6 +3183,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214fx"></script>
+<script src="app.js?v=20261214fy"></script>
 </body>
 </html>
