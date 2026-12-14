@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261214fv">
+<link rel="stylesheet" href="styles.css?v=20261214fw">
 </head>
 <body>
 
@@ -772,6 +772,19 @@
     <div class="modal-actions">
       <button class="btn-ghost" onclick="closeStockArticulo()">Cancelar</button>
       <button class="btn-primary" id="saGuardarBtn" onclick="guardarStockArticulo()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalStockMov">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 class="modal-title" id="stockMovTitulo">Movimientos</h2>
+      <button class="modal-close" onclick="document.getElementById('modalStockMov').classList.remove('show')" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body" id="stockMovBody"></div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="document.getElementById('modalStockMov').classList.remove('show')">Cerrar</button>
     </div>
   </div>
 </div>
@@ -2670,7 +2683,8 @@
       </div>
     </div>
     <div id="stockTabs" class="stock-tabs" style="display:none;">
-      <button class="stock-tab active" data-tab="cargar" onclick="stockCambiarTab('cargar')">Cargar</button>
+      <button class="stock-tab active" data-tab="inventario" onclick="stockCambiarTab('inventario')">Inventario</button>
+      <button class="stock-tab" data-tab="ingreso" onclick="stockCambiarTab('ingreso')">Ingreso</button>
       <button class="stock-tab" data-tab="maestro" onclick="stockCambiarTab('maestro')">Insumos</button>
       <button class="stock-tab" data-tab="transferencias" onclick="stockCambiarTab('transferencias')">Transferencias</button>
       <button class="stock-tab" data-tab="reportes" onclick="stockCambiarTab('reportes')">Reportes</button>
@@ -3152,6 +3166,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261214fv"></script>
+<script src="app.js?v=20261214fw"></script>
 </body>
 </html>

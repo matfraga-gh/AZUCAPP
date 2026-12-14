@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-14-FV | ULTIMA | Un solo lugar de carga: en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-14-FW | ULTIMA | Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -11533,11 +11533,11 @@ async function openMiStock() {
   showView('vMiStock');
   const esAdmin = isMaster() || isAdmin();
   document.getElementById('stockTabs').style.display = esAdmin ? 'flex' : 'none';
-  STOCK_TAB = 'cargar';
-  document.querySelectorAll('#stockTabs .stock-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'cargar'));
-  const locs = stockLocalesPermitidos();
-  STOCK_LOCAL = locs.length ? locs[0] : '';
-  await cargarStockArticulos();
+  STOCK_TAB = 'inventario';
+  document.querySelectorAll('#stockTabs .stock-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'inventario'));
+  const deps = stockDepositos();
+  ST_DEP = deps.length ? deps[0] : '';
+  await stockCargarInsumosCache();
   stockRender();
 }
 async function cargarStockArticulos() {
@@ -11565,13 +11565,184 @@ window.stockOnChangeLocal = function() {
   else stockRenderCargar();
 };
 function stockRender() {
-  const tab = (isMaster() || isAdmin()) ? STOCK_TAB : 'cargar';
-  if (tab === 'articulos') stockRenderArticulos();
+  const tab = (isMaster() || isAdmin()) ? STOCK_TAB : 'inventario';
+  if (tab === 'ingreso') stockRenderIngreso();
   else if (tab === 'maestro') stockRenderMaestro();
   else if (tab === 'transferencias') stockRenderTransfer();
   else if (tab === 'reportes') stockRenderReportes();
-  else stockRenderCargar();
+  else stockRenderInventario();
 }
+
+// ========================================================
+// NUEVO MÓDULO DE STOCK — sub-depósitos (Inventario / Ingreso)
+// ========================================================
+let ST_DEP = '', ST_ESTADO = [], ST_INSUMOS = {}, ST_SUBC = {}, ST_INS_CARGADO = false;
+function _stockLocalesOperativos() {
+  const tr = (typeof getSlugTransversal === 'function') ? getSlugTransversal() : 'TRANSVERSAL';
+  return (getLocalesActivos() || []).filter(function(l){ return l !== tr && l !== '1-AZUCA' && l !== 'DEPOSITO'; });
+}
+function stockDepositos() {
+  const base = ['DEPOSITO'].concat(_stockLocalesOperativos());
+  if (isMaster() || isAdmin()) return base;
+  const mios = (currentUser && currentUser.locales_asignados) || [];
+  return base.filter(function(d){ return mios.indexOf(d) !== -1; });
+}
+function stockDepLabel(d){ return d === 'DEPOSITO' ? 'Depósito Central' : (LOCAL_LABELS[d] || d); }
+async function stockCargarInsumosCache() {
+  if (ST_INS_CARGADO) return;
+  try {
+    const arts = await apiAll('maestro_articulos?select=id,nombre,formato,unidad_base,cant_por_envase,subcuenta_id&activo=eq.true&order=nombre.asc') || [];
+    ST_INSUMOS = {}; arts.forEach(function(a){ ST_INSUMOS[a.id] = a; });
+    if (!PLAN_CUENTAS || !PLAN_CUENTAS.length) { try { PLAN_CUENTAS = await api('plan_cuentas?order=grupo,orden,nombre') || []; } catch (e) {} }
+    ST_SUBC = {};
+    (PLAN_CUENTAS || []).forEach(function(c){ if (c.parent_id) { const p = (PLAN_CUENTAS || []).find(function(x){ return x.id === c.parent_id; }); ST_SUBC[c.id] = (p ? p.nombre + ' / ' : '') + c.nombre; } });
+    ST_INS_CARGADO = true;
+  } catch (e) { console.warn('insumos cache', e); }
+}
+function _stockInsNombre(id){ const a = ST_INSUMOS[id]; return a ? a.nombre : ('#' + id); }
+function _stockDatalist(id){ return '<datalist id="' + id + '">' + Object.keys(ST_INSUMOS).map(function(k){ return '<option value="' + esc(ST_INSUMOS[k].nombre) + '">'; }).join('') + '</datalist>'; }
+
+async function stockRenderInventario() {
+  const body = document.getElementById('stockBody');
+  const deps = stockDepositos();
+  if (!deps.length) { body.innerHTML = '<div class="empty-list">No tenés depósitos asignados.</div>'; return; }
+  if (deps.indexOf(ST_DEP) === -1) ST_DEP = deps[0];
+  body.innerHTML =
+    '<label class="field"><span class="field-label">Depósito</span><select id="stockDepSel" onchange="stockOnChangeDep()">' +
+      deps.map(function(d){ return '<option value="' + esc(d) + '"' + (d === ST_DEP ? ' selected' : '') + '>' + esc(stockDepLabel(d)) + '</option>'; }).join('') +
+    '</select></label>' +
+    '<div style="display:flex;gap:8px;margin:8px 0 10px"><input id="stockInvBuscar" placeholder="Buscar insumo…" oninput="stockRenderInventarioLista()" style="flex:1" autocomplete="off">' +
+      '<input id="stockAddIns" list="stockAddDatalist" placeholder="+ Agregar insumo" onchange="stockAgregarInsumo(this.value)" style="flex:1" autocomplete="off"></div>' +
+    _stockDatalist('stockAddDatalist') +
+    '<div id="stockInvLista"><div class="loading">Cargando...</div></div>';
+  try { ST_ESTADO = await api('stock_estado?deposito=eq.' + encodeURIComponent(ST_DEP) + '&select=*') || []; } catch (e) { ST_ESTADO = []; }
+  stockRenderInventarioLista();
+}
+window.stockOnChangeDep = function(){ ST_DEP = document.getElementById('stockDepSel').value; stockRenderInventario(); };
+function _stockBtnGuardar(){ return '<button class="btn-primary" style="width:100%;margin-top:10px" onclick="stockGuardarConteo()"><i class="ti ti-device-floppy"></i> Guardar conteo</button>'; }
+function stockRenderInventarioLista() {
+  const cont = document.getElementById('stockInvLista'); if (!cont) return;
+  const q = ((document.getElementById('stockInvBuscar') || {}).value || '').toLowerCase().trim();
+  let rows = ST_ESTADO.slice();
+  if (q) rows = rows.filter(function(e){ return _stockInsNombre(e.articulo_id).toLowerCase().indexOf(q) >= 0; });
+  rows.sort(function(a, b){ return _stockInsNombre(a.articulo_id).localeCompare(_stockInsNombre(b.articulo_id)); });
+  if (!rows.length) { cont.innerHTML = '<div class="empty-list">' + (ST_ESTADO.length ? 'Nada coincide con la búsqueda.' : 'Este depósito todavía no tiene insumos. Agregá uno arriba o cargá un ingreso.') + '</div>' + (ST_ESTADO.length ? '' : ''); return; }
+  cont.innerHTML = rows.map(function(e){
+    const a = ST_INSUMOS[e.articulo_id] || {};
+    const si = parseFloat(e.saldo_inicial) || 0, ing = parseFloat(e.ingresos) || 0;
+    const sub = a.subcuenta_id ? (ST_SUBC[a.subcuenta_id] || '') : '';
+    const un = a.unidad_base || '';
+    const fecha = e.fecha_stock_final ? pedFecha(e.fecha_stock_final) : '—';
+    return '<div class="stk-card" style="border:1px solid var(--c-cream-border);border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
+      '<div style="font-weight:700;color:var(--c-cream)">' + esc(_stockInsNombre(e.articulo_id)) + '</div>' +
+      (sub ? '<div style="font-size:11px;color:var(--c-sand)">' + esc(sub) + '</div>' : '') +
+      '<div style="font-size:11px;color:var(--c-muted);margin-bottom:6px">' + (a.formato ? esc(a.formato) + ' · ' : '') + (un ? esc(un) : '') + (a.cant_por_envase ? ' · x' + fmtCant(a.cant_por_envase) : '') + '</div>' +
+      '<div style="display:flex;gap:12px;font-size:12px;color:var(--c-sand);margin-bottom:6px">' +
+        '<span>Saldo inicial<br><b style="color:var(--c-cream)">' + fmtCant(si) + '</b></span>' +
+        '<span>Ingresos<br><b style="color:var(--c-cream)">' + fmtCant(ing) + '</b></span>' +
+        '<span>Egreso<br><b class="stk-egr" style="color:var(--c-cream)">—</b></span>' +
+      '</div>' +
+      '<div style="display:flex;gap:8px;align-items:center">' +
+        '<input class="stk-sf" type="number" step="any" min="0" data-est="' + e.id + '" data-art="' + e.articulo_id + '" data-si="' + si + '" data-ing="' + ing + '" placeholder="Stock final' + (un ? ' (' + esc(un) + ')' : '') + '" oninput="stockCalcEgreso(this)" style="flex:1">' +
+        '<button class="btn-ghost" style="padding:7px 10px" onclick="stockVerMov(' + e.articulo_id + ')" title="Movimientos"><i class="ti ti-history"></i></button>' +
+      '</div>' +
+      '<div style="font-size:10.5px;color:var(--c-muted);margin-top:4px">Último conteo: ' + fecha + '</div>' +
+    '</div>';
+  }).join('') + _stockBtnGuardar();
+}
+window.stockCalcEgreso = function(inp){
+  const card = inp.closest('.stk-card'); const egrEl = card.querySelector('.stk-egr');
+  const si = parseFloat(inp.dataset.si) || 0, ing = parseFloat(inp.dataset.ing) || 0;
+  const sf = parseFloat(inp.value);
+  if (isNaN(sf)) { egrEl.textContent = '—'; egrEl.style.color = 'var(--c-cream)'; return; }
+  const egr = si + ing - sf; egrEl.textContent = fmtCant(egr);
+  egrEl.style.color = egr < 0 ? 'var(--c-error)' : 'var(--c-cream)';
+};
+window.stockAgregarInsumo = async function(nombre){
+  const nom = (nombre || '').trim(); if (!nom) return;
+  const art = Object.keys(ST_INSUMOS).map(function(k){ return ST_INSUMOS[k]; }).find(function(a){ return a.nombre.toLowerCase() === nom.toLowerCase(); });
+  document.getElementById('stockAddIns').value = '';
+  if (!art) { toast('Elegí un insumo de la lista', 'warning'); return; }
+  if (ST_ESTADO.some(function(e){ return String(e.articulo_id) === String(art.id); })) { toast('Ese insumo ya está en el depósito', 'warning'); return; }
+  try {
+    await api('stock_estado', { method: 'POST', body: JSON.stringify({ articulo_id: art.id, deposito: ST_DEP, saldo_inicial: 0, ingresos: 0 }) });
+    await stockRenderInventario();
+  } catch (e) { toast('No se pudo agregar: ' + ((e && e.message) || e), 'error'); }
+};
+window.stockGuardarConteo = async function(){
+  const inputs = document.querySelectorAll('#stockInvLista .stk-sf');
+  const now = new Date().toISOString();
+  const movs = [], patches = [];
+  inputs.forEach(function(inp){
+    const sf = inp.value; if (sf === '' || isNaN(parseFloat(sf))) return;
+    const est = ST_ESTADO.find(function(e){ return String(e.id) === String(inp.dataset.est); }); if (!est) return;
+    const si = parseFloat(est.saldo_inicial) || 0, ing = parseFloat(est.ingresos) || 0, sfv = parseFloat(sf);
+    const egr = si + ing - sfv;
+    movs.push({ articulo_id: parseInt(inp.dataset.art, 10), deposito: ST_DEP, tipo: 'conteo', cantidad: egr, saldo_inicial: si, ingresos: ing, egreso: egr, stock_final: sfv, fecha: now, creado_por: currentUser ? currentUser.id : null });
+    patches.push({ id: est.id, sfv: sfv });
+  });
+  if (!movs.length) { toast('Cargá al menos un stock final', 'warning'); return; }
+  try {
+    await api('stock_movimientos', { method: 'POST', body: JSON.stringify(movs) });
+    for (let i = 0; i < patches.length; i++) {
+      await api('stock_estado?id=eq.' + patches[i].id, { method: 'PATCH', body: JSON.stringify({ saldo_inicial: patches[i].sfv, ingresos: 0, stock_final: patches[i].sfv, fecha_stock_final: now, actualizado_en: now }) });
+    }
+    toast('✓ Conteo guardado', 'success');
+    await stockRenderInventario();
+  } catch (e) { toast('No se pudo guardar: ' + ((e && e.message) || e), 'error'); }
+};
+function stockRenderIngreso() {
+  const body = document.getElementById('stockBody');
+  const deps = stockDepositos();
+  body.innerHTML =
+    '<div class="cierre-hint" style="margin-bottom:10px"><i class="ti ti-info-circle"></i> Registrá una entrada de insumo (compra a proveedor). Suma stock en el depósito.</div>' +
+    '<label class="field"><span class="field-label">Depósito</span><select id="ingDep">' + deps.map(function(d){ return '<option value="' + esc(d) + '">' + esc(stockDepLabel(d)) + '</option>'; }).join('') + '</select></label>' +
+    '<label class="field"><span class="field-label">Insumo</span><input id="ingIns" list="stockIngDatalist" placeholder="Nombre del insumo" autocomplete="off"></label>' + _stockDatalist('stockIngDatalist') +
+    '<div style="display:flex;gap:8px"><label class="field" style="flex:1"><span class="field-label">Cantidad</span><input id="ingCant" type="number" step="any" min="0"></label>' +
+    '<label class="field" style="flex:1"><span class="field-label">Fecha</span><input id="ingFecha" type="date" value="' + hoyStr() + '"></label></div>' +
+    '<label class="field"><span class="field-label">Detalle (opcional)</span><input id="ingDet" placeholder="Proveedor / remito" autocomplete="off"></label>' +
+    '<div class="login-error" id="ingError"></div>' +
+    '<button class="btn-primary" style="width:100%" onclick="stockGuardarIngreso()"><i class="ti ti-plus"></i> Registrar ingreso</button>';
+}
+window.stockGuardarIngreso = async function(){
+  const dep = document.getElementById('ingDep').value;
+  const nom = document.getElementById('ingIns').value.trim();
+  const cant = parseFloat(document.getElementById('ingCant').value);
+  const fecha = document.getElementById('ingFecha').value || hoyStr();
+  const det = document.getElementById('ingDet').value.trim();
+  const err = document.getElementById('ingError'); err.textContent = '';
+  const art = Object.keys(ST_INSUMOS).map(function(k){ return ST_INSUMOS[k]; }).find(function(a){ return a.nombre.toLowerCase() === nom.toLowerCase(); });
+  if (!art) { err.textContent = 'Elegí un insumo de la lista.'; return; }
+  if (isNaN(cant) || cant <= 0) { err.textContent = 'Poné una cantidad válida.'; return; }
+  try {
+    const cur = await api('stock_estado?articulo_id=eq.' + art.id + '&deposito=eq.' + encodeURIComponent(dep) + '&select=*') || [];
+    if (cur.length) {
+      await api('stock_estado?id=eq.' + cur[0].id, { method: 'PATCH', body: JSON.stringify({ ingresos: (parseFloat(cur[0].ingresos) || 0) + cant, actualizado_en: new Date().toISOString() }) });
+    } else {
+      await api('stock_estado', { method: 'POST', body: JSON.stringify({ articulo_id: art.id, deposito: dep, saldo_inicial: 0, ingresos: cant }) });
+    }
+    await api('stock_movimientos', { method: 'POST', body: JSON.stringify({ articulo_id: art.id, deposito: dep, tipo: 'ingreso_compra', cantidad: cant, fecha: fecha + 'T12:00:00Z', detalle: det || null, creado_por: currentUser ? currentUser.id : null }) });
+    toast('✓ Ingreso registrado', 'success');
+    document.getElementById('ingIns').value = ''; document.getElementById('ingCant').value = ''; document.getElementById('ingDet').value = '';
+  } catch (e) { err.textContent = 'No se pudo: ' + ((e && e.message) || e); }
+};
+window.stockVerMov = async function(artId){
+  document.getElementById('stockMovTitulo').textContent = 'Movimientos · ' + _stockInsNombre(artId);
+  const body = document.getElementById('stockMovBody'); body.innerHTML = '<div class="loading">Cargando...</div>';
+  document.getElementById('modalStockMov').classList.add('show');
+  let movs = [];
+  try { movs = await api('stock_movimientos?articulo_id=eq.' + artId + '&deposito=eq.' + encodeURIComponent(ST_DEP) + '&order=fecha.desc&limit=100') || []; } catch (e) {}
+  if (!movs.length) { body.innerHTML = '<div class="empty-list">Sin movimientos en este depósito.</div>'; return; }
+  const lbl = { ingreso_compra: 'Ingreso (compra)', ingreso_transfer: 'Ingreso (transferencia)', egreso_transfer: 'Egreso (transferencia)', conteo: 'Conteo' };
+  body.innerHTML = movs.map(function(m){
+    const es = m.tipo === 'conteo';
+    const detalle = es
+      ? ('SI ' + fmtCant(m.saldo_inicial) + ' + Ing ' + fmtCant(m.ingresos) + ' − SF ' + fmtCant(m.stock_final) + ' = <b>Egreso ' + fmtCant(m.egreso) + '</b>')
+      : ((lbl[m.tipo] || m.tipo) + ': <b>' + fmtCant(m.cantidad) + '</b>' + (m.detalle ? ' · ' + esc(m.detalle) : ''));
+    return '<div style="padding:8px 2px;border-bottom:1px solid var(--c-cream-border);font-size:12.5px">' +
+      '<span style="color:var(--c-sand)">' + pedFecha(m.fecha) + '</span> · ' + detalle + '</div>';
+  }).join('');
+};
 
 // ============================================
 // MAESTRO DE ARTÍCULOS (tabla maestro_articulos, lista paralela — NO toca ingredientes ni EERR)
