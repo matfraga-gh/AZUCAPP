@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261216gf">
+<link rel="stylesheet" href="styles.css?v=20261216gg">
 </head>
 <body>
 
@@ -2330,10 +2330,8 @@
         <label class="field" style="flex:1"><span class="field-label">Otros imp.</span><input type="text" inputmode="decimal" id="csOtros" placeholder="$0,00" onfocus="moneyFocus(this)" onblur="moneyBlur(this)"></label>
       </div>
       <label class="field"><span class="field-label">Total</span><input type="text" inputmode="decimal" id="csImporte" placeholder="$0,00"></label>
-      <div style="display:flex;gap:8px">
-        <label class="field" style="flex:1.3"><span class="field-label">Cuenta</span><select id="csCuenta" onchange="csCuentaChange()"></select></label>
-        <label class="field" style="flex:1"><span class="field-label">Local</span><select id="csLocal"></select></label>
-      </div>
+      <label class="field"><span class="field-label">Cuenta</span><select id="csCuenta" onchange="csCuentaChange()"></select></label>
+      <label class="field"><span class="field-label">Local *</span><select id="csLocal"></select></label>
       <div id="csLocalHint" class="cierre-hint" style="display:none;margin:-4px 0 8px">Otros Egresos (fuera del P&L): no lleva local.</div>
       <label class="field"><span class="field-label">Medio de pago (opcional)</span><select id="csMedio"></select></label>
       <label class="field"><span class="field-label">Foto / comprobante (opcional)</span><input type="file" id="csArchivo" accept="application/pdf,image/*" onchange="csOnArchivo(this)"></label>
@@ -3183,6 +3181,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261216gf"></script>
+<script src="app.js?v=20261216gg"></script>
 </body>
 </html>
