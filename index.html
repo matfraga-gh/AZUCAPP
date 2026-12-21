@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261221gm">
+<link rel="stylesheet" href="styles.css?v=20261221gn">
 </head>
 <body>
 
@@ -2428,6 +2428,7 @@
     </div>
     <div class="modal-body cierre-body" id="verOpBody"></div>
     <div class="modal-actions">
+      <button class="btn-ghost" id="verOpEliminarBtn" style="color:var(--c-error);margin-right:auto;display:none" onclick="eliminarOP(VER_OP && VER_OP.id)"><i class="ti ti-trash"></i> Eliminar OP</button>
       <button class="btn-ghost" onclick="closeVerOP()">Cerrar</button>
       <button class="btn-primary" id="verOpReenviarBtn" onclick="reenviarEmailOP()"><i class="ti ti-mail"></i> Reenviar email</button>
     </div>
@@ -3214,6 +3215,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261221gm"></script>
+<script src="app.js?v=20261221gn"></script>
 </body>
 </html>
