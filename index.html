@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261222gy">
+<link rel="stylesheet" href="styles.css?v=20261222gz">
 </head>
 <body>
 
@@ -2487,11 +2487,13 @@
       </div>
       <label class="field"><span class="field-label">Total</span><input type="text" inputmode="decimal" id="cmpTotal" placeholder="$0,00" oninput="cmpSumaDist()" onfocus="moneyFocus(this)" onblur="moneyBlur(this);cmpCalcArs();cmpSumaDist()"></label>
 
+      <div id="cmpDistWrap">
       <div class="field-label" style="margin-top:6px">Distribución (local + subcuenta + monto)</div>
       <div id="cmpDistLista"></div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 10px">
         <button type="button" class="btn-ghost" style="padding:5px 9px" onclick="cmpAgregarLinea()"><i class="ti ti-plus"></i> Agregar línea</button>
         <span id="cmpDistSuma" style="font-size:12px;color:var(--c-muted)"></span>
+      </div>
       </div>
 
       <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin:6px 0 2px;cursor:pointer;padding:8px 10px;border:1px solid var(--c-cream-border);border-radius:8px">
@@ -3220,6 +3222,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261222gy"></script>
+<script src="app.js?v=20261222gz"></script>
 </body>
 </html>
