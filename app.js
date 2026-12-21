@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-18-GH | ULTIMA | Pagos/Conciliacion - fix de parciales: (1) al emitir una OP ahora se exige que los medios de pago sumen lo mismo que lo que se salda (antes dejaba saldar de mas y el comprobante quedaba "pagado" sin estarlo). (2) Conciliacion: un medio de pago se puede cubrir con VARIAS transferencias (ej. pago de haberes en lotes); el medio queda pendiente hasta cubrirlo. REQUIERE correr conciliacion_parcial.sql. Antes: Fix Lauti (comprobante simple): el selector de LOCAL ahora va en su propia fila (antes compartia fila con Cuenta y no se veia bien) y se asegura que los locales esten cargados. Antes: EERR siempre por NETO: el Panel reparte el neto del comprobante en la proporcion en que se distribuyo (antes sumaba lo distribuido, que podia venir con IVA). Antes: Panel en 2 niveles: la pantalla de inicio muestra 4 BOTONES de grupo (Mi espacio, Operacion del local, Compras y Deposito, Direccion y Administracion) y al tocar uno se abren sus modulos, con "Volver". Asi no se ven tantos botones a la vez. Permisos intactos. Antes (GB): Panel agrupado: "Mi espacio", "Operacion del local", "Compras y Deposito" y "Direccion y Administracion" (Insumos quedo en este ultimo). Cada tarjeta respeta sus permisos; un grupo sin tarjetas visibles no aparece, asi que cada encargado sigue viendo solo lo suyo y sus locales. Antes (GA): Fix Paula: al subir la Planilla de Resultados, si una cuenta aparecia repetida para un mismo local/mes, el upsert fallaba con error 500 (ON CONFLICT ... cannot affect row a second time). Ahora se consolidan (se suman) las filas repetidas antes de subir. Antes (FZ): Se elimina la tarjeta "Distribucion" del panel (quedo redundante con el Deposito Central). Incluye FY: Nuevo modulo DEPOSITO CENTRAL (tarjeta propia en el panel): Inventario valorizado del DC, Transferencias de insumos a los locales (se mudaron aca desde Mi Stock) y Desempeño del mes (compras del DC vs transferencias emitidas, por local). Incluye FX | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-21-GI | ULTIMA | Stock por UNIDAD/ENVASE + Transferencias conectadas + "Insumos" en todos lados: (1) El modulo de Stock y Transferencias ahora se cuenta por UNIDAD/ENVASE (bidon, bolsa, caja = el "Formato/Descripcion comercial" del insumo) y se valoriza al COSTO DEL ENVASE, no por unidad base. Asi el control de stock, carga y recepcion es por unidad (ej. cafe se cuenta en bolsas, no en gramos). Las RECETAS NO se tocan: siguen costeando por unidad base (lt/gr) via el Maestro. (2) Al generar una transferencia desde el Deposito Central ahora se actualiza el modelo por sub-deposito (stock_estado): baja el disponible del DC y se suma como INGRESO en el sub-deposito del local destino, con su movimiento. Asi lo que Sole transfiere aparece en el inventario del local y deja de salir en 0. (3) Inventario del Deposito Central valorizado por unidad x costo de envase; muestra el disponible como Saldo inicial + Ingresos (antes daba 0 cuando solo habia ingresos sin conteo) y tiene BUSCADOR. (4) En "Compras y Deposito" hay accesos directos a Stock y al Maestro de Insumos. (5) Se renombra "Articulos" -> "Insumos" en toda la app (Nuevo/Editar insumo, etc.). No requiere SQL. Antes (GH): Pagos/Conciliacion - fix de parciales: (1) al emitir una OP ahora se exige que los medios de pago sumen lo mismo que lo que se salda (antes dejaba saldar de mas y el comprobante quedaba "pagado" sin estarlo). (2) Conciliacion: un medio de pago se puede cubrir con VARIAS transferencias (ej. pago de haberes en lotes); el medio queda pendiente hasta cubrirlo. REQUIERE correr conciliacion_parcial.sql. Antes: Fix Lauti (comprobante simple): el selector de LOCAL ahora va en su propia fila (antes compartia fila con Cuenta y no se veia bien) y se asegura que los locales esten cargados. Antes: EERR siempre por NETO: el Panel reparte el neto del comprobante en la proporcion en que se distribuyo (antes sumaba lo distribuido, que podia venir con IVA). Antes: Panel en 2 niveles: la pantalla de inicio muestra 4 BOTONES de grupo (Mi espacio, Operacion del local, Compras y Deposito, Direccion y Administracion) y al tocar uno se abren sus modulos, con "Volver". Asi no se ven tantos botones a la vez. Permisos intactos. Antes (GB): Panel agrupado: "Mi espacio", "Operacion del local", "Compras y Deposito" y "Direccion y Administracion" (Insumos quedo en este ultimo). Cada tarjeta respeta sus permisos; un grupo sin tarjetas visibles no aparece, asi que cada encargado sigue viendo solo lo suyo y sus locales. Antes (GA): Fix Paula: al subir la Planilla de Resultados, si una cuenta aparecia repetida para un mismo local/mes, el upsert fallaba con error 500 (ON CONFLICT ... cannot affect row a second time). Ahora se consolidan (se suman) las filas repetidas antes de subir. Antes (FZ): Se elimina la tarjeta "Distribucion" del panel (quedo redundante con el Deposito Central). Incluye FY: Nuevo modulo DEPOSITO CENTRAL (tarjeta propia en el panel): Inventario valorizado del DC, Transferencias de insumos a los locales (se mudaron aca desde Mi Stock) y Desempeño del mes (compras del DC vs transferencias emitidas, por local). Incluye FX | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -959,7 +959,7 @@ window.openMiPerfil = openMiPerfil;
 const DASH_GRUPOS = [
   { nombre: 'Mi espacio', desc: 'Lo tuyo del día a día', icon: 'ti-user', color: '#2E7D32', ids: ['semana', 'propina', 'misdatos', 'biblioteca'] },
   { nombre: 'Operación del local', desc: 'Rosters, incidencias, cierres, reservas, pedidos y stock', icon: 'ti-building-store', color: '#C2591F', ids: ['rosters', 'incidencias', 'cierres', 'reservas', 'pedidos', 'stock'] },
-  { nombre: 'Compras y Depósito', desc: 'Comprobantes, pagos, proveedores y depósito', icon: 'ti-shopping-cart', color: '#8A6D3B', ids: ['comprobantes', 'compsimple', 'proveedores_ed', 'pagos', 'estadocuenta', 'conciliacion', 'depocentral'] },
+  { nombre: 'Compras y Depósito', desc: 'Comprobantes, pagos, proveedores, depósito, stock e insumos', icon: 'ti-shopping-cart', color: '#8A6D3B', ids: ['comprobantes', 'compsimple', 'proveedores_ed', 'pagos', 'estadocuenta', 'conciliacion', 'depocentral', 'stock', 'insumos'] },
   { nombre: 'Dirección y Administración', desc: 'Estadísticas, finanzas, recetas, eventos, insumos y configuración', icon: 'ti-chart-pie-2', color: '#3E86C7', ids: ['panelventas', 'misfinanzas', 'recetas', 'eventos', 'insumos', 'admin'] }
 ];
 let DASH_GRUPO_SEL = null; // null = pantalla de grupos; nº = grupo abierto
@@ -11648,7 +11648,7 @@ function stockDepLabel(d){ return d === 'DEPOSITO' ? 'Depósito Central' : (LOCA
 async function stockCargarInsumosCache() {
   if (ST_INS_CARGADO) return;
   try {
-    const arts = await apiAll('maestro_articulos?select=id,nombre,formato,unidad_base,cant_por_envase,subcuenta_id,costo_unidad_base&activo=eq.true&order=nombre.asc') || [];
+    const arts = await apiAll('maestro_articulos?select=id,nombre,formato,unidad_base,cant_por_envase,subcuenta_id,costo_unidad_base,costo_envase&activo=eq.true&order=nombre.asc') || [];
     ST_INSUMOS = {}; arts.forEach(function(a){ ST_INSUMOS[a.id] = a; });
     if (!PLAN_CUENTAS || !PLAN_CUENTAS.length) { try { PLAN_CUENTAS = await api('plan_cuentas?order=grupo,orden,nombre') || []; } catch (e) {} }
     ST_SUBC = {};
@@ -11657,6 +11657,10 @@ async function stockCargarInsumosCache() {
   } catch (e) { console.warn('insumos cache', e); }
 }
 function _stockInsNombre(id){ const a = ST_INSUMOS[id]; return a ? a.nombre : ('#' + id); }
+// El Stock/Transferencias se cuenta por ENVASE/UNIDAD (ej. bidón, bolsa, caja) y se valoriza al costo del envase.
+// Las recetas NO se tocan: siguen usando la unidad base (lt/gr) del Maestro.
+function _stockCostoUnit(a){ if (!a) return 0; const ce = parseFloat(a.costo_envase); if (!isNaN(ce) && ce > 0) return ce; return parseFloat(a.costo_unidad_base) || 0; }
+function _stockEquiv(a){ if (!a) return ''; const n = parseFloat(a.cant_por_envase) || 0; return (n > 0 && a.unidad_base) ? ('1 u = ' + fmtCant(n) + ' ' + a.unidad_base) : ''; }
 function _stockDatalist(id){ return '<datalist id="' + id + '">' + Object.keys(ST_INSUMOS).map(function(k){ return '<option value="' + esc(ST_INSUMOS[k].nombre) + '">'; }).join('') + '</datalist>'; }
 
 async function stockRenderInventario() {
@@ -11688,12 +11692,13 @@ function stockRenderInventarioLista() {
     const a = ST_INSUMOS[e.articulo_id] || {};
     const si = parseFloat(e.saldo_inicial) || 0, ing = parseFloat(e.ingresos) || 0;
     const sub = a.subcuenta_id ? (ST_SUBC[a.subcuenta_id] || '') : '';
-    const un = a.unidad_base || '';
+    const un = 'unid.';
+    const equiv = _stockEquiv(a);
     const fecha = e.fecha_stock_final ? pedFecha(e.fecha_stock_final) : '—';
     return '<div class="stk-card" style="border:1px solid var(--c-cream-border);border-radius:10px;padding:10px 12px;margin-bottom:8px">' +
       '<div style="font-weight:700;color:var(--c-cream)">' + esc(_stockInsNombre(e.articulo_id)) + '</div>' +
       (sub ? '<div style="font-size:11px;color:var(--c-sand)">' + esc(sub) + '</div>' : '') +
-      '<div style="font-size:11px;color:var(--c-muted);margin-bottom:6px">' + (a.formato ? esc(a.formato) + ' · ' : '') + (un ? esc(un) : '') + (a.cant_por_envase ? ' · x' + fmtCant(a.cant_por_envase) : '') + '</div>' +
+      '<div style="font-size:11px;color:var(--c-muted);margin-bottom:6px">' + (a.formato ? esc(a.formato) : 'Por unidad') + (equiv ? ' · ' + esc(equiv) : '') + '</div>' +
       '<div style="display:flex;gap:12px;font-size:12px;color:var(--c-sand);margin-bottom:6px">' +
         '<span>Saldo inicial<br><b style="color:var(--c-cream)">' + fmtCant(si) + '</b></span>' +
         '<span>Ingresos<br><b style="color:var(--c-cream)">' + fmtCant(ing) + '</b></span>' +
@@ -11752,10 +11757,10 @@ function stockRenderIngreso() {
   const body = document.getElementById('stockBody');
   const deps = stockDepositos();
   body.innerHTML =
-    '<div class="cierre-hint" style="margin-bottom:10px"><i class="ti ti-info-circle"></i> Registrá una entrada de insumo (compra a proveedor). Suma stock en el depósito.</div>' +
+    '<div class="cierre-hint" style="margin-bottom:10px"><i class="ti ti-info-circle"></i> Registrá una entrada de insumo (compra a proveedor). Se cuenta por <b>unidad/envase</b> (bidón, bolsa, caja). Suma stock en el depósito.</div>' +
     '<label class="field"><span class="field-label">Depósito</span><select id="ingDep">' + deps.map(function(d){ return '<option value="' + esc(d) + '">' + esc(stockDepLabel(d)) + '</option>'; }).join('') + '</select></label>' +
     '<label class="field"><span class="field-label">Insumo</span><input id="ingIns" list="stockIngDatalist" placeholder="Nombre del insumo" autocomplete="off"></label>' + _stockDatalist('stockIngDatalist') +
-    '<div style="display:flex;gap:8px"><label class="field" style="flex:1"><span class="field-label">Cantidad</span><input id="ingCant" type="number" step="any" min="0"></label>' +
+    '<div style="display:flex;gap:8px"><label class="field" style="flex:1"><span class="field-label">Cantidad (unidades)</span><input id="ingCant" type="number" step="any" min="0"></label>' +
     '<label class="field" style="flex:1"><span class="field-label">Fecha</span><input id="ingFecha" type="date" value="' + hoyStr() + '"></label></div>' +
     '<label class="field"><span class="field-label">Detalle (opcional)</span><input id="ingDet" placeholder="Proveedor / remito" autocomplete="off"></label>' +
     '<div class="login-error" id="ingError"></div>' +
@@ -11870,8 +11875,8 @@ function maRenderLista() {
     });
   }
   const cnt = document.getElementById('maConteo');
-  if (cnt) cnt.textContent = lista.length + ' de ' + MAESTRO_ARTS.length + ' artículos';
-  if (!lista.length) { cont.innerHTML = '<div class="empty-list">No hay artículos' + (MAESTRO_Q ? ' que coincidan.' : ' todavía.') + '</div>'; return; }
+  if (cnt) cnt.textContent = lista.length + ' de ' + MAESTRO_ARTS.length + ' insumos';
+  if (!lista.length) { cont.innerHTML = '<div class="empty-list">No hay insumos' + (MAESTRO_Q ? ' que coincidan.' : ' todavía.') + '</div>'; return; }
   cont.innerHTML = lista.map(function(a){
     const inact = a.activo ? '' : ' <span style="color:var(--c-muted);font-weight:400;font-size:11px;">(inactivo)</span>';
     const cub = (a.costo_unidad_base != null) ? _cmpMoney(a.costo_unidad_base) + (a.unidad_base ? ' / ' + esc(a.unidad_base) : '') : '';
@@ -11920,7 +11925,7 @@ window.maPreviewCua = function() {
 };
 window.abrirNuevoMaestroArt = function() {
   MAESTRO_ART_EDIT = null;
-  document.getElementById('maTitulo').textContent = 'Nuevo artículo';
+  document.getElementById('maTitulo').textContent = 'Nuevo insumo';
   ['maNombre','maFormato','maUnidad','maCant','maCostoEnv','maCostoUnid','maProveedor','maCua'].forEach(function(id){ const e = document.getElementById(id); if (e) e.value = ''; });
   document.getElementById('maActivo').checked = true;
   maLlenarSubcuentas('');
@@ -11933,7 +11938,7 @@ window.abrirEditarMaestroArt = function(id) {
   const a = MAESTRO_ARTS.find(function(x){ return x.id === id; });
   if (!a) return;
   MAESTRO_ART_EDIT = id;
-  document.getElementById('maTitulo').textContent = 'Editar artículo';
+  document.getElementById('maTitulo').textContent = 'Editar insumo';
   document.getElementById('maNombre').value = a.nombre || '';
   document.getElementById('maFormato').value = a.formato || '';
   document.getElementById('maUnidad').value = a.unidad_base || '';
@@ -11964,7 +11969,7 @@ async function maProximoCua(prefijo) {
 window.guardarMaestroArt = async function() {
   const err = document.getElementById('maError'); err.textContent = '';
   const nombre = (document.getElementById('maNombre').value || '').trim();
-  if (!nombre) { err.textContent = 'Poné el nombre del artículo.'; return; }
+  if (!nombre) { err.textContent = 'Poné el nombre del insumo.'; return; }
   const subId = document.getElementById('maSubcuenta').value;
   const yaTeniaCua = MAESTRO_ART_EDIT && (document.getElementById('maCua').value || '').trim();
   if (!subId && !yaTeniaCua) { err.textContent = 'Elegí la subcuenta (es necesaria para asignar el CUA).'; return; }
@@ -11995,7 +12000,7 @@ window.guardarMaestroArt = async function() {
     closeMaestroArt();
     await maCargar();
     maRenderLista();
-    toast('✓ Artículo guardado', 'success');
+    toast('✓ Insumo guardado', 'success');
   } catch (e) { err.textContent = 'No se pudo guardar: ' + ((e && e.message) || e); }
   finally { btn.disabled = false; btn.textContent = t; }
 };
@@ -12033,7 +12038,7 @@ function maAsegurarXLSXStyle() {
   });
 }
 window.maDescargarExcel = async function() {
-  if (!MAESTRO_ARTS.length) { toast('No hay artículos para exportar', 'error'); return; }
+  if (!MAESTRO_ARTS.length) { toast('No hay insumos para exportar', 'error'); return; }
   let X = null;
   try { X = await maAsegurarXLSXStyle(); } catch (e) { X = (typeof XLSX !== 'undefined') ? XLSX : null; }
   if (!X) { toast('No se pudo cargar el exportador de Excel', 'error'); return; }
@@ -12044,7 +12049,7 @@ window.maDescargarExcel = async function() {
       return hay.indexOf(MAESTRO_Q) >= 0;
     });
   }
-  if (!fuente.length) { toast('No hay artículos para exportar con ese filtro', 'error'); return; }
+  if (!fuente.length) { toast('No hay insumos para exportar con ese filtro', 'error'); return; }
   const filas = fuente.map(function(a){
     return {
       'Nombre': a.nombre || '', 'Formato': a.formato || '', 'Unidad base': a.unidad_base || '',
@@ -12087,7 +12092,7 @@ window.maDescargarExcel = async function() {
   }
   const wb = X.utils.book_new();
   X.utils.book_append_sheet(wb, ws, 'Maestro');
-  X.writeFile(wb, 'Maestro_Articulos_' + hoyStr() + '.xlsx');
+  X.writeFile(wb, 'Maestro_Insumos_' + hoyStr() + '.xlsx');
 };
 
 // ---- CARGAR (editor y admin) ----
@@ -12159,7 +12164,7 @@ window.guardarStockConteos = async function() {
 // ---- ARTÍCULOS (admin) ----
 function stockRenderArticulos() {
   const body = document.getElementById('stockBody');
-  let html = '<button class="btn-primary" style="width:100%;margin-bottom:14px;" onclick="abrirNuevoStockArticulo()"><i class="ti ti-plus"></i> Nuevo art\u00edculo</button>';
+  let html = '<button class="btn-primary" style="width:100%;margin-bottom:14px;" onclick="abrirNuevoStockArticulo()"><i class="ti ti-plus"></i> Nuevo insumo</button>';
   if (!STOCK_ARTICULOS.length) { body.innerHTML = html + '<div class="empty-list">Todav\u00eda no hay art\u00edculos. Cre\u00e1 el primero.</div>'; return; }
   html += STOCK_ARTICULOS.map(a => {
     const locs = (a.locales || []).map(l => LOCAL_LABELS[l] || l).join(', ') || 'Sin locales asignados';
@@ -12327,29 +12332,41 @@ function dcRender() {
   else if (DC_TAB === 'desempeno') dcRenderDesempeno();
   else dcRenderInventario();
 }
+let DC_INV_EST = [];
 async function dcRenderInventario() {
   const body = document.getElementById('dcBody'); if (!body) return;
   body.innerHTML = '<div class="loading">Cargando...</div>';
-  let est = [];
-  try { est = await api('stock_estado?deposito=eq.DEPOSITO&select=*') || []; } catch (e) {}
-  est.sort(function(a, b){ return _stockInsNombre(a.articulo_id).localeCompare(_stockInsNombre(b.articulo_id)); });
+  try { DC_INV_EST = await api('stock_estado?deposito=eq.DEPOSITO&select=*') || []; } catch (e) { DC_INV_EST = []; }
+  body.innerHTML =
+    '<input id="dcInvBuscar" placeholder="Buscar insumo…" oninput="dcRenderInvLista()" autocomplete="off" style="width:100%;margin-bottom:10px">' +
+    '<div id="dcInvLista"></div>';
+  dcRenderInvLista();
+}
+window.dcRenderInvLista = function(){
+  const cont = document.getElementById('dcInvLista'); if (!cont) return;
+  const q = ((document.getElementById('dcInvBuscar') || {}).value || '').toLowerCase().trim();
+  let est = DC_INV_EST.slice().sort(function(a, b){ return _stockInsNombre(a.articulo_id).localeCompare(_stockInsNombre(b.articulo_id)); });
+  // Valorizado total sobre TODO el inventario (no solo lo filtrado)
   let total = 0;
+  DC_INV_EST.forEach(function(e){ const a = ST_INSUMOS[e.articulo_id] || {}; const cant = (parseFloat(e.saldo_inicial) || 0) + (parseFloat(e.ingresos) || 0); total += cant * _stockCostoUnit(a); });
+  if (q) est = est.filter(function(e){ return _stockInsNombre(e.articulo_id).toLowerCase().indexOf(q) >= 0; });
   const filas = est.map(function(e){
     const a = ST_INSUMOS[e.articulo_id] || {};
-    const cant = (e.stock_final != null ? parseFloat(e.stock_final) : parseFloat(e.saldo_inicial)) || 0;
-    const costo = parseFloat(a.costo_unidad_base) || 0;
-    const val = cant * costo; total += val;
+    // Stock actual = saldo inicial + ingresos (hasta el próximo conteo). Contado por UNIDAD/envase.
+    const cant = (parseFloat(e.saldo_inicial) || 0) + (parseFloat(e.ingresos) || 0);
+    const costo = _stockCostoUnit(a);
+    const val = cant * costo;
     return '<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--c-cream-border)">' +
-      '<span style="font-size:12.5px;color:var(--c-cream)">' + esc(_stockInsNombre(e.articulo_id)) + '<br><span style="font-size:10.5px;color:var(--c-muted)">' + fmtCant(cant) + ' ' + esc(a.unidad_base || '') + ' × ' + _cmpMoney(costo) + '</span></span>' +
+      '<span style="font-size:12.5px;color:var(--c-cream)">' + esc(_stockInsNombre(e.articulo_id)) + '<br><span style="font-size:10.5px;color:var(--c-muted)">' + fmtCant(cant) + ' unid.' + (a.formato ? ' (' + esc(a.formato) + ')' : '') + ' × ' + _cmpMoney(costo) + '</span></span>' +
       '<span style="font-weight:700;color:var(--c-cream);white-space:nowrap">' + _cmpMoney(val) + '</span></div>';
   }).join('');
-  body.innerHTML =
+  cont.innerHTML =
     '<div style="background:rgba(255,255,255,.04);border:1px solid var(--c-cream-border);border-radius:10px;padding:11px 13px;margin-bottom:10px">' +
       '<div style="font-size:11px;color:var(--c-sand)">Valorizado del inventario del Depósito Central</div>' +
       '<div style="font-weight:800;color:var(--c-cream);font-size:20px">' + _cmpMoney(total) + '</div>' +
-      '<div style="font-size:11px;color:var(--c-muted)">' + est.length + ' insumos · el conteo se carga en Mi Stock → Inventario</div>' +
-    '</div>' + (est.length ? filas : '<div class="empty-list">El Depósito Central todavía no tiene stock cargado.</div>');
-}
+      '<div style="font-size:11px;color:var(--c-muted)">' + DC_INV_EST.length + ' insumos · el conteo se carga en Mi Stock → Inventario</div>' +
+    '</div>' + (est.length ? filas : '<div class="empty-list">' + (DC_INV_EST.length ? 'Nada coincide con la búsqueda.' : 'El Depósito Central todavía no tiene stock cargado.') + '</div>');
+};
 async function dcRenderDesempeno() {
   const body = document.getElementById('dcBody'); if (!body) return;
   body.innerHTML = '<div class="loading">Cargando...</div>';
@@ -12387,7 +12404,7 @@ async function stockRenderTransfer() {
   const body = document.getElementById(TR_TARGET) || document.getElementById('stockBody');
   if (!body) return;
   body.innerHTML = '<div class="loading">Cargando...</div>';
-  try { if (!TR_ARTS.length) TR_ARTS = await apiAll('maestro_articulos?activo=eq.true&select=id,nombre,unidad_base,costo_unidad_base,subcuenta_id,actualizado_en&order=nombre.asc') || []; } catch (e) {}
+  try { if (!TR_ARTS.length) TR_ARTS = await apiAll('maestro_articulos?activo=eq.true&select=id,nombre,formato,unidad_base,cant_por_envase,costo_unidad_base,costo_envase,subcuenta_id,actualizado_en&order=nombre.asc') || []; } catch (e) {}
   try { TR_LISTA = await api('transferencias?select=*&order=creado_en.desc&limit=100') || []; } catch (e) { TR_LISTA = []; }
   let html = '<button class="btn-primary" style="width:100%;margin-bottom:12px" onclick="abrirTransfer()"><i class="ti ti-arrows-exchange"></i> Nueva transferencia</button>';
   if (!TR_LISTA.length) { body.innerHTML = html + '<div class="empty-list">Todavía no hay transferencias.</div>'; return; }
@@ -12420,9 +12437,9 @@ function trRenderItems() {
   const cont = document.getElementById('trItems');
   cont.innerHTML = TR_ITEMS.map(function(it, i){
     const art = TR_ARTS.find(function(a){ return a.id === it.articulo_id; });
-    const hint = art ? ('último costo ' + _cmpMoney(art.costo_unidad_base) + '/' + esc(art.unidad_base || '') + ' · ' + _pagoFecha(art.actualizado_en)) : 'elegí un artículo';
+    const hint = art ? ('último costo ' + _cmpMoney(_stockCostoUnit(art)) + ' / unid.' + (art.formato ? ' (' + esc(art.formato) + ')' : '') + ' · ' + _pagoFecha(art.actualizado_en)) : 'elegí un insumo';
     return '<div style="border:1px solid var(--c-cream-border);border-radius:8px;padding:7px;margin-bottom:6px">' +
-      '<input list="trArtList" placeholder="Artículo…" value="' + esc(it.nombre || '') + '" onchange="trSetArt(' + i + ',this.value)" style="width:100%;padding:5px 7px;font-size:12.5px">' +
+      '<input list="trArtList" placeholder="Insumo…" value="' + esc(it.nombre || '') + '" onchange="trSetArt(' + i + ',this.value)" style="width:100%;padding:5px 7px;font-size:12.5px">' +
       '<div style="font-size:10.5px;color:var(--c-muted);margin:3px 0 5px">' + hint + '</div>' +
       '<div style="display:flex;gap:6px;align-items:center">' +
         '<input type="text" inputmode="decimal" placeholder="Cant." value="' + esc(it.cantidad) + '" oninput="trSetCant(' + i + ',this.value)" style="flex:0 0 70px;padding:5px;font-size:12px">' +
@@ -12442,7 +12459,7 @@ function trTotal() {
 window.trSetArt = function(i, nombre) {
   const a = TR_ARTS.find(function(x){ return (x.nombre || '').toLowerCase() === (nombre || '').trim().toLowerCase(); });
   TR_ITEMS[i].nombre = a ? a.nombre : nombre;
-  if (a) { TR_ITEMS[i].articulo_id = a.id; TR_ITEMS[i].unidad = a.unidad_base || ''; TR_ITEMS[i].subcuenta_id = a.subcuenta_id; if (!TR_ITEMS[i].precio) TR_ITEMS[i].precio = a.costo_unidad_base || 0; }
+  if (a) { TR_ITEMS[i].articulo_id = a.id; TR_ITEMS[i].unidad = 'unid.'; TR_ITEMS[i].subcuenta_id = a.subcuenta_id; if (!TR_ITEMS[i].precio) TR_ITEMS[i].precio = _stockCostoUnit(a) || 0; }
   else { TR_ITEMS[i].articulo_id = ''; TR_ITEMS[i].subcuenta_id = ''; }
   trRenderItems();
 };
@@ -12460,9 +12477,9 @@ window.guardarTransfer = async function() {
     const cant = parseFloat(it.cantidad) || 0, pre = parseFloat(it.precio) || 0;
     return { articulo_id: it.articulo_id, nombre: it.nombre, unidad: it.unidad, cantidad: cant, precio_unit: pre, subcuenta_id: it.subcuenta_id || null, monto: Math.round(cant * pre) };
   });
-  if (!items.length) { err.textContent = 'Agregá al menos un artículo con cantidad.'; return; }
+  if (!items.length) { err.textContent = 'Agregá al menos un insumo con cantidad.'; return; }
   const sinSub = items.find(function(it){ return !it.subcuenta_id; });
-  if (sinSub) { err.textContent = 'El artículo "' + (sinSub.nombre || '') + '" no tiene subcuenta en el Maestro. Asignásela primero.'; return; }
+  if (sinSub) { err.textContent = 'El insumo "' + (sinSub.nombre || '') + '" no tiene subcuenta en el Maestro. Asignásela primero.'; return; }
   const total = items.reduce(function(s, it){ return s + it.monto; }, 0);
   const btn = document.getElementById('trGuardarBtn'); btn.disabled = true; const t0 = btn.textContent; btn.textContent = 'Generando...';
   try {
@@ -12495,6 +12512,26 @@ window.guardarTransfer = async function() {
       });
       if (ups.length) await api('maestro_stock?on_conflict=articulo_id,local', { method: 'POST', headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(ups) });
     } catch (e) { /* el stock no frena la transferencia */ }
+    // 3b) Stock por sub-deposito (modelo nuevo stock_estado): baja en DC, ingreso en el local destino
+    try {
+      const artIds2 = items.map(function(it){ return it.articulo_id; });
+      let est = [];
+      if (artIds2.length) est = await api('stock_estado?articulo_id=in.(' + artIds2.join(',') + ')&deposito=in.(DEPOSITO,' + encodeURIComponent(local) + ')&select=articulo_id,deposito,saldo_inicial,ingresos') || [];
+      const ke = function(a, d){ return a + '|' + d; }; const em = {}; est.forEach(function(r){ em[ke(r.articulo_id, r.deposito)] = r; });
+      const nowE = new Date().toISOString(); const upsE = []; const movs = [];
+      items.forEach(function(it){
+        // Local destino: suma a ingresos
+        const rD = em[ke(it.articulo_id, local)];
+        upsE.push({ articulo_id: it.articulo_id, deposito: local, saldo_inicial: rD ? (parseFloat(rD.saldo_inicial) || 0) : 0, ingresos: (rD ? (parseFloat(rD.ingresos) || 0) : 0) + it.cantidad, actualizado_en: nowE });
+        // Deposito Central: baja el disponible (ingresos -= cantidad)
+        const rC = em[ke(it.articulo_id, 'DEPOSITO')];
+        upsE.push({ articulo_id: it.articulo_id, deposito: 'DEPOSITO', saldo_inicial: rC ? (parseFloat(rC.saldo_inicial) || 0) : 0, ingresos: (rC ? (parseFloat(rC.ingresos) || 0) : 0) - it.cantidad, actualizado_en: nowE });
+        movs.push({ articulo_id: it.articulo_id, deposito: local, tipo: 'ingreso_transfer', cantidad: it.cantidad, fecha: fecha, detalle: numero, referencia_id: tr.id, creado_por: currentUser ? currentUser.id : null });
+        movs.push({ articulo_id: it.articulo_id, deposito: 'DEPOSITO', tipo: 'egreso_transfer', cantidad: it.cantidad, fecha: fecha, detalle: numero, referencia_id: tr.id, creado_por: currentUser ? currentUser.id : null });
+      });
+      if (upsE.length) await api('stock_estado?on_conflict=articulo_id,deposito', { method: 'POST', headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(upsE) });
+      if (movs.length) await api('stock_movimientos', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(movs) });
+    } catch (e) { /* el stock no frena la transferencia */ }
     closeTransfer();
     toast('✓ ' + numero + ' generada', 'success');
     await stockRenderTransfer();
@@ -12514,7 +12551,7 @@ window.trImprimir = async function(id) {
     '<style>body{font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;padding:28px;font-size:13px}h1{font-size:18px;margin:0 0 2px}.sub{color:#555;margin:0 0 16px}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #ddd;padding:7px 6px;text-align:left}th{background:#f0f0f0;font-size:11px;text-transform:uppercase}tfoot td{font-weight:bold;border-top:2px solid #333}</style></head><body>' +
     '<h1>Transferencia interna ' + esc(t.numero || ('TR-' + t.id)) + '</h1>' +
     '<p class="sub">Depósito Central → <b>' + esc(localLabel(t.local_destino) || t.local_destino) + '</b> · Fecha: ' + _pagoFecha(t.fecha) + (t.observaciones ? ' · ' + esc(t.observaciones) : '') + '</p>' +
-    '<table><thead><tr><th>Artículo</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Precio</th><th style="text-align:right">Monto</th></tr></thead>' +
+    '<table><thead><tr><th>Insumo</th><th style="text-align:right">Cantidad</th><th style="text-align:right">Precio</th><th style="text-align:right">Monto</th></tr></thead>' +
     '<tbody>' + filas + '</tbody>' +
     '<tfoot><tr><td colspan="3" style="text-align:right">TOTAL</td><td style="text-align:right">' + _cmpMoney(t.total) + '</td></tr></tfoot></table>' +
     '<p style="margin-top:28px;color:#555;font-size:11px">Documento interno. No es comprobante fiscal.</p>' +
