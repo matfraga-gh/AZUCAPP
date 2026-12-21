@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261221gl">
+<link rel="stylesheet" href="styles.css?v=20261221gm">
 </head>
 <body>
 
@@ -2488,6 +2488,23 @@
         <span id="cmpDistSuma" style="font-size:12px;color:var(--c-muted)"></span>
       </div>
 
+      <label class="field" style="flex-direction:row;align-items:center;gap:8px;margin:6px 0 2px;cursor:pointer;padding:8px 10px;border:1px solid var(--c-cream-border);border-radius:8px">
+        <input type="checkbox" id="cmpInsumosOn" style="width:auto" onchange="cmpInsToggle()">
+        <span class="field-label" style="margin:0">Carga de insumos (impacta el stock del depósito)</span>
+      </label>
+      <div id="cmpInsumosWrap" style="display:none;border:1px solid var(--c-cream-border);border-radius:8px;padding:10px;margin-bottom:10px">
+        <label class="field"><span class="field-label">Depósito que recibe</span>
+          <select id="cmpInsumosDep"></select></label>
+        <div class="field-label" style="margin-top:4px">Insumos de la factura</div>
+        <div id="cmpInsumosLista"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px">
+          <button type="button" class="btn-ghost" style="padding:5px 9px" onclick="cmpInsAgregar()"><i class="ti ti-plus"></i> Agregar insumo</button>
+          <span id="cmpInsSuma" style="font-size:12px;color:var(--c-muted)"></span>
+        </div>
+        <datalist id="cmpInsDatalist"></datalist>
+        <div style="font-size:11px;color:var(--c-muted);margin-top:6px">Al guardar, los insumos <b>enlazados</b> suman stock en el depósito. Los que queden <b>sin enlazar</b> quedan pendientes y no impactan hasta enlazarlos.</div>
+      </div>
+
       <label class="field"><span class="field-label">CAE</span><input type="text" id="cmpCae" placeholder="Opcional"></label>
       <label class="field"><span class="field-label">Firmado / autorizado por</span><input type="text" id="cmpFirmado" list="cmpFirmantesList" autocomplete="off" placeholder="Responsable del área"><datalist id="cmpFirmantesList"></datalist></label>
       <label class="field"><span class="field-label">Observaciones</span><textarea id="cmpObs" rows="2" placeholder="Opcional"></textarea></label>
@@ -3197,6 +3214,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261221gl"></script>
+<script src="app.js?v=20261221gm"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* ===== BUILD 2026-12-21-GL | ULTIMA | Imprimir transferencia sin popup: antes abria una ventana emergente (la bloqueaba el navegador -> "Permiti las ventanas emergentes"). Ahora imprime dentro de la misma pagina (iframe oculto), y desde el dialogo de impresion se puede "Guardar como PDF" o mandarlo a la impresora. No requiere SQL. Incluye GK | Transferencias: al tocar una transferencia se abre el DETALLE (insumos, cantidades, importes) sin tener que imprimir, con botones Imprimir / Editar / Eliminar. ELIMINAR revierte el stock (vuelve al Deposito Central, en el modelo viejo y en el nuevo) y borra el comprobante interno + sus distribuciones. EDITAR elimina y reabre el formulario con los datos cargados para volver a generarla corregida. (Se elimino la transferencia de prueba TR-00001.) No requiere SQL. Incluye GJ | FIX: el Inventario del Deposito Central se quedaba en "Cargando..." (habia un id repetido entre Mi Stock y DC, se dibujaba la lista en el contenedor equivocado). Ahora la lista se dibuja siempre en el modulo activo. Incluye GI | Stock por UNIDAD/ENVASE + Transferencias conectadas + "Insumos" en todos lados: (1) El modulo de Stock y Transferencias ahora se cuenta por UNIDAD/ENVASE (bidon, bolsa, caja = el "Formato/Descripcion comercial" del insumo) y se valoriza al COSTO DEL ENVASE, no por unidad base. Asi el control de stock, carga y recepcion es por unidad (ej. cafe se cuenta en bolsas, no en gramos). Las RECETAS NO se tocan: siguen costeando por unidad base (lt/gr) via el Maestro. (2) Al generar una transferencia desde el Deposito Central ahora se actualiza el modelo por sub-deposito (stock_estado): baja el disponible del DC y se suma como INGRESO en el sub-deposito del local destino, con su movimiento. Asi lo que Sole transfiere aparece en el inventario del local y deja de salir en 0. (3) Inventario del Deposito Central valorizado por unidad x costo de envase; muestra el disponible como Saldo inicial + Ingresos (antes daba 0 cuando solo habia ingresos sin conteo) y tiene BUSCADOR. (4) En "Compras y Deposito" hay accesos directos a Stock y al Maestro de Insumos. (5) Se renombra "Articulos" -> "Insumos" en toda la app (Nuevo/Editar insumo, etc.). (6) Mi Stock -> Inventario: el buscador ahora encuentra CUALQUIER insumo del Maestro (no solo los ya cargados en el deposito); si no esta en el deposito aparece con un boton "Contar" para agregarlo y contarlo ahi mismo (se saca la caja "+ Agregar insumo" con la lista desplegable gigante). (7) Deposito Central -> Inventario ahora es OPERATIVO: se puede contar el stock del DC, agregar insumos buscandolos, y hay boton "Nuevo insumo" para crear uno en el Maestro sin salir del DC; arriba se ve el valorizado. No requiere SQL. Antes (GH): Pagos/Conciliacion - fix de parciales: (1) al emitir una OP ahora se exige que los medios de pago sumen lo mismo que lo que se salda (antes dejaba saldar de mas y el comprobante quedaba "pagado" sin estarlo). (2) Conciliacion: un medio de pago se puede cubrir con VARIAS transferencias (ej. pago de haberes en lotes); el medio queda pendiente hasta cubrirlo. REQUIERE correr conciliacion_parcial.sql. Antes: Fix Lauti (comprobante simple): el selector de LOCAL ahora va en su propia fila (antes compartia fila con Cuenta y no se veia bien) y se asegura que los locales esten cargados. Antes: EERR siempre por NETO: el Panel reparte el neto del comprobante en la proporcion en que se distribuyo (antes sumaba lo distribuido, que podia venir con IVA). Antes: Panel en 2 niveles: la pantalla de inicio muestra 4 BOTONES de grupo (Mi espacio, Operacion del local, Compras y Deposito, Direccion y Administracion) y al tocar uno se abren sus modulos, con "Volver". Asi no se ven tantos botones a la vez. Permisos intactos. Antes (GB): Panel agrupado: "Mi espacio", "Operacion del local", "Compras y Deposito" y "Direccion y Administracion" (Insumos quedo en este ultimo). Cada tarjeta respeta sus permisos; un grupo sin tarjetas visibles no aparece, asi que cada encargado sigue viendo solo lo suyo y sus locales. Antes (GA): Fix Paula: al subir la Planilla de Resultados, si una cuenta aparecia repetida para un mismo local/mes, el upsert fallaba con error 500 (ON CONFLICT ... cannot affect row a second time). Ahora se consolidan (se suman) las filas repetidas antes de subir. Antes (FZ): Se elimina la tarjeta "Distribucion" del panel (quedo redundante con el Deposito Central). Incluye FY: Nuevo modulo DEPOSITO CENTRAL (tarjeta propia en el panel): Inventario valorizado del DC, Transferencias de insumos a los locales (se mudaron aca desde Mi Stock) y Desempeño del mes (compras del DC vs transferencias emitidas, por local). Incluye FX | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
+/* ===== BUILD 2026-12-21-GM | ULTIMA | NUEVO: Carga de INSUMOS en el comprobante (Fase 1 manual). Al cargar/editar un comprobante hay un check "Carga de insumos": al activarlo se elige el DEPOSITO que recibe (por defecto Deposito Central) y se cargan los renglones de la factura (insumo, cantidad por unidad/envase, precio). Cada renglon se enlaza a un insumo del Maestro escribiendo su nombre (autocompletado); si no hay match queda "sin enlazar" (pendiente) y no impacta stock. Al guardar, los renglones ENLAZADOS SUMAN stock en el deposito (ingreso) y quedan en el historial; al editar se revierte y re-aplica, y al anular el comprobante se revierte. Un comprobante = un solo deposito. La distribucion y el EERR no cambian (el stock es aparte). REQUIERE correr comprobante_insumos.sql. La Fase 2 (lectura automatica de la factura con IA) queda pendiente. Incluye GL | Imprimir transferencia sin popup: antes abria una ventana emergente (la bloqueaba el navegador -> "Permiti las ventanas emergentes"). Ahora imprime dentro de la misma pagina (iframe oculto), y desde el dialogo de impresion se puede "Guardar como PDF" o mandarlo a la impresora. No requiere SQL. Incluye GK | Transferencias: al tocar una transferencia se abre el DETALLE (insumos, cantidades, importes) sin tener que imprimir, con botones Imprimir / Editar / Eliminar. ELIMINAR revierte el stock (vuelve al Deposito Central, en el modelo viejo y en el nuevo) y borra el comprobante interno + sus distribuciones. EDITAR elimina y reabre el formulario con los datos cargados para volver a generarla corregida. (Se elimino la transferencia de prueba TR-00001.) No requiere SQL. Incluye GJ | FIX: el Inventario del Deposito Central se quedaba en "Cargando..." (habia un id repetido entre Mi Stock y DC, se dibujaba la lista en el contenedor equivocado). Ahora la lista se dibuja siempre en el modulo activo. Incluye GI | Stock por UNIDAD/ENVASE + Transferencias conectadas + "Insumos" en todos lados: (1) El modulo de Stock y Transferencias ahora se cuenta por UNIDAD/ENVASE (bidon, bolsa, caja = el "Formato/Descripcion comercial" del insumo) y se valoriza al COSTO DEL ENVASE, no por unidad base. Asi el control de stock, carga y recepcion es por unidad (ej. cafe se cuenta en bolsas, no en gramos). Las RECETAS NO se tocan: siguen costeando por unidad base (lt/gr) via el Maestro. (2) Al generar una transferencia desde el Deposito Central ahora se actualiza el modelo por sub-deposito (stock_estado): baja el disponible del DC y se suma como INGRESO en el sub-deposito del local destino, con su movimiento. Asi lo que Sole transfiere aparece en el inventario del local y deja de salir en 0. (3) Inventario del Deposito Central valorizado por unidad x costo de envase; muestra el disponible como Saldo inicial + Ingresos (antes daba 0 cuando solo habia ingresos sin conteo) y tiene BUSCADOR. (4) En "Compras y Deposito" hay accesos directos a Stock y al Maestro de Insumos. (5) Se renombra "Articulos" -> "Insumos" en toda la app (Nuevo/Editar insumo, etc.). (6) Mi Stock -> Inventario: el buscador ahora encuentra CUALQUIER insumo del Maestro (no solo los ya cargados en el deposito); si no esta en el deposito aparece con un boton "Contar" para agregarlo y contarlo ahi mismo (se saca la caja "+ Agregar insumo" con la lista desplegable gigante). (7) Deposito Central -> Inventario ahora es OPERATIVO: se puede contar el stock del DC, agregar insumos buscandolos, y hay boton "Nuevo insumo" para crear uno en el Maestro sin salir del DC; arriba se ve el valorizado. No requiere SQL. Antes (GH): Pagos/Conciliacion - fix de parciales: (1) al emitir una OP ahora se exige que los medios de pago sumen lo mismo que lo que se salda (antes dejaba saldar de mas y el comprobante quedaba "pagado" sin estarlo). (2) Conciliacion: un medio de pago se puede cubrir con VARIAS transferencias (ej. pago de haberes en lotes); el medio queda pendiente hasta cubrirlo. REQUIERE correr conciliacion_parcial.sql. Antes: Fix Lauti (comprobante simple): el selector de LOCAL ahora va en su propia fila (antes compartia fila con Cuenta y no se veia bien) y se asegura que los locales esten cargados. Antes: EERR siempre por NETO: el Panel reparte el neto del comprobante en la proporcion en que se distribuyo (antes sumaba lo distribuido, que podia venir con IVA). Antes: Panel en 2 niveles: la pantalla de inicio muestra 4 BOTONES de grupo (Mi espacio, Operacion del local, Compras y Deposito, Direccion y Administracion) y al tocar uno se abren sus modulos, con "Volver". Asi no se ven tantos botones a la vez. Permisos intactos. Antes (GB): Panel agrupado: "Mi espacio", "Operacion del local", "Compras y Deposito" y "Direccion y Administracion" (Insumos quedo en este ultimo). Cada tarjeta respeta sus permisos; un grupo sin tarjetas visibles no aparece, asi que cada encargado sigue viendo solo lo suyo y sus locales. Antes (GA): Fix Paula: al subir la Planilla de Resultados, si una cuenta aparecia repetida para un mismo local/mes, el upsert fallaba con error 500 (ON CONFLICT ... cannot affect row a second time). Ahora se consolidan (se suman) las filas repetidas antes de subir. Antes (FZ): Se elimina la tarjeta "Distribucion" del panel (quedo redundante con el Deposito Central). Incluye FY: Nuevo modulo DEPOSITO CENTRAL (tarjeta propia en el panel): Inventario valorizado del DC, Transferencias de insumos a los locales (se mudaron aca desde Mi Stock) y Desempeño del mes (compras del DC vs transferencias emitidas, por local). Incluye FX | Fix Lauti: el Deposito Central ya NO esta limitado a Costo de Mercaderia; puede cargar facturas de cualquier concepto (limpieza, descartables, sus propios gastos). (La compra interna con proveedor = Deposito Central sigue siendo solo CM.) Incluye FW: Nuevo modulo de STOCK por sub-depositos. Mi Stock: solapa "Inventario" (eligi el deposito: Deposito Central o el sub-deposito de cada punto de venta; por insumo: Saldo inicial, Ingresos, Egreso=SI+Ing-StockFinal calculado, Stock final editable, fecha; al guardar el conteo el Stock final pasa a Saldo inicial y los Ingresos vuelven a 0, y se registra el movimiento). Solapa "Ingreso" para entradas de proveedor. Boton de historial de movimientos por insumo. REQUIERE haber corrido vajilla_al_maestro.sql y stock_rediseno.sql. Antes (FV): en Mi Stock se ELIMINA la solapa "Articulos" (la base suelta sin subcuenta) y se saca el boton "Nuevo articulo" de la solapa (ahora "Insumos"): en Stock se VEN y se EDITAN (con permiso) pero NO se crean. Los insumos se cargan solo desde Administracion -> Insumos (que ya exige subcuenta y enlaza al Maestro). La solapa Maestro pasa a llamarse "Insumos". REQUIERE correr vajilla_al_maestro.sql para que los 63 articulos de vajilla aparezcan en el Maestro/Insumos. Antes (FU): al cargar un ARTICULO DE STOCK (vajilla, etc.) ahora la SUBCUENTA tambien es OBLIGATORIA y queda enlazado al Maestro (lo busca por nombre o lo crea con subcuenta y CUA). Antes se podian crear articulos sueltos sin subcuenta. REQUIERE correr vajilla_al_maestro.sql (sube los 63 articulos de vajilla al Maestro con su subcuenta/CUA y agrega el enlace). Incluye FT: al cargar un INSUMO la SUBCUENTA es OBLIGATORIA. Al guardar, el insumo queda enlazado a su articulo del Maestro (lo busca por nombre o lo crea con esa subcuenta y su CUA), asi queda ligado a cuenta/rubro/capitulo para el EERR. Incluye lo de FT-previo: El Maestro de Articulos MANDA en el costo de las recetas: el costeo (lista y editor) toma el costo y la unidad desde el Maestro via ingredientes.maestro_articulo_id (con respaldo al costo propio del ingrediente si no hay enlace). Esto unifica a un unico precio por producto los ingredientes que estaban duplicados con precios distintos (ej. CEBOLLA, HUEVO, HARINA 0000). REQUIERE haber corrido unificacion_maestro_etapa2.sql y correccion_costos_maestro_sole.sql. Antes (FR) | ULTIMA | Panel de Resultados: se ELIMINAN las columnas de Objetivo ($OBJ/%OBJ) en todos los dispositivos (antes solo se ocultaban en celular), para dar todo el ancho al nombre de cuenta/subcuenta (entra en un solo renglon) y a Monto y %. Antes (FQ) | Fix Lauti: cuando un comprobante "ya cargado" bloquea la carga pero NO aparece en el listado, ahora el aviso lo explica. Si la factura ya fue cargada por Administracion en una cuenta reservada (Cta Cte Socios) que el editor no ve, el mensaje se lo dice y le pide avisar a Paula/Silvina. En los demas casos el aviso muestra tipo, numero, estado y fecha del comprobante ya existente para poder encontrarlo. Ademas: Panel de Resultados en CELULAR ahora oculta las columnas Objetivo ($OBJ/%OBJ) para dar espacio a Nombre, Monto y % (en PC/tablet se ven las 4). Antes (FP) | Fixes Paula: (1) Saldos (Mis Finanzas): al poner 0 ahora SE GUARDA 0 (antes el campo se vaciaba y tomaba el saldo del dia anterior). (2) Anti-duplicados de comprobantes: el control ahora ignora ceros a la izquierda del numero y, con el SQL comprobantes_antiduplicados.sql, la base impide fisicamente cargar dos veces el mismo comprobante (incluso con doble clic simultaneo). REQUIERE correr comprobantes_antiduplicados.sql (anula el duplicado #658 de PRISIE y crea el indice unico). Antes (FO): Transferencias del Deposito Central en Stock. REQUIERE transferencias_dc.sql ===== */
 /* ===== build previo FO | ULTIMA | Transferencias del Deposito Central: nueva pestania "Transferencias" en Stock (Admin). Se crea una transferencia a un local eligiendo articulos del Maestro (precio por defecto = ultimo costo del articulo, con la fecha de ese costo, editable) y cantidad. Al guardar: numero unico (TR-xxxxx), genera el COMPROBANTE INTERNO (la "venta" de DC al local, impacta el EERR), mueve el STOCK (baja Deposito / sube local) e IMPRIME un documento con numero, fecha, detalle e importes. REQUIERE correr transferencias_dc.sql. Ademas: en la carga de comprobante el selector dice "Subcuenta" (antes "Cuenta"), mas ancho, e importe mas angosto. Antes: fix alineacion del Panel ===== */
 /* ===== BUILD 2026-12-11-FN | FIX Panel de Resultados: las filas de CUENTA (ALIMENTOS, BEBIDAS, etc.) tenian DOS atributos style (por el onclick de desplegar), el navegador ignoraba el display:flex y el monto/% quedaban pegados al nombre. Ahora el monto y el % de las cuentas quedan alineados en la misma columna que los de las subcuentas. No requiere SQL. Antes: Deposito Central ventas internas ===== */
 /* ===== BUILD 2026-12-11-FM | Deposito Central (ventas internas, EERR): proveedor interno "Deposito Central"; una compra de un local a DC se carga como comprobante con ese proveedor y queda marcada es_interno (solo CM). En el CONSOLIDADO se netean (no se cuenta dos veces: el costo real queda una vez en la compra externa de DC). En la vista de DC se muestran sus ventas internas como ingreso -> margen ~0. REQUIERE correr deposito_central_interno.sql. Pendiente: stock articulo-por-articulo y carga automatica de comprobantes de DC (fase de control de stock). Antes: panel columnas + carga comprobante ===== */
@@ -6267,6 +6267,11 @@ function _cmpLimpiarForm() {
   CMP_ADJUNTO_PATH = null;
   document.getElementById('cmpAdjEstado').innerHTML = '';
   const fi = document.getElementById('cmpArchivo'); if (fi) fi.value = '';
+  // Reset detalle de insumos
+  CMP_INSUMOS = [];
+  const io = document.getElementById('cmpInsumosOn'); if (io) io.checked = false;
+  const iw = document.getElementById('cmpInsumosWrap'); if (iw) iw.style.display = 'none';
+  const il = document.getElementById('cmpInsumosLista'); if (il) il.innerHTML = '';
 }
 // ---- Moneda / tipo de cambio (comprobantes en USD) ----
 let _TC_CACHE = null;
@@ -6370,12 +6375,129 @@ window.abrirEditarComprobante = async function(id) {
   } catch (e) { CMP_DIST = [{ local:'', cuenta_id:'', monto:'' }]; }
   try { await ensureFirmantes(); } catch (e) {}
   renderDistComprobante();
+  // Detalle de insumos (si tiene)
+  CMP_INSUMOS = [];
+  const _io = document.getElementById('cmpInsumosOn');
+  if (c.tiene_insumos) {
+    try {
+      await cmpInsCargarCache();
+      const rows = await api('comprobante_insumos?comprobante_id=eq.' + id + '&select=*&order=id.asc') || [];
+      CMP_INSUMOS = rows.map(function(r){ return { articulo_id: r.articulo_id || null, nombre_factura: r.nombre_factura || '', cantidad: r.cantidad, precio: r.precio_unit, estado: r.articulo_id ? 'ok' : 'pendiente' }; });
+    } catch (e) {}
+    if (_io) { _io.checked = true; }
+    const depSel = document.getElementById('cmpInsumosDep'); if (depSel) { depSel.dataset.filled = ''; }
+    await cmpInsToggle();
+    const depSel2 = document.getElementById('cmpInsumosDep'); if (depSel2 && c.deposito_insumos) depSel2.value = c.deposito_insumos;
+  } else if (_io) { _io.checked = false; document.getElementById('cmpInsumosWrap').style.display = 'none'; }
   document.getElementById('cmpBorrarBtn').style.display = puedeComprobantes() ? '' : 'none';
   const _mc = document.getElementById('modalComprobante');
   _mc.classList.add('show');
   _cmpScrollTop(_mc);
 };
 window.closeComprobante = function() { document.getElementById('modalComprobante').classList.remove('show'); };
+
+// ============================================
+// DETALLE DE INSUMOS DEL COMPROBANTE (Fase 1: carga manual asistida)
+// Un comprobante -> un deposito. Los renglones ENLAZADOS al Maestro impactan stock.
+// ============================================
+let CMP_INSUMOS = [], CMP_INS_ARTS = [], CMP_INS_CARGADO = false;
+async function cmpInsCargarCache(){
+  if (CMP_INS_CARGADO) return;
+  try { CMP_INS_ARTS = await apiAll('maestro_articulos?activo=eq.true&select=id,nombre,formato,unidad_base,cant_por_envase,costo_envase,costo_unidad_base,subcuenta_id&order=nombre.asc') || []; CMP_INS_CARGADO = true; } catch (e) { CMP_INS_ARTS = []; }
+}
+function _cmpInsDepositos(){
+  // En principio solo el Deposito Central; dejamos tambien los sub-depositos por si se usa a futuro.
+  const deps = (typeof stockDepositos === 'function') ? stockDepositos() : [];
+  if (deps.indexOf('DEPOSITO') === -1) deps.unshift('DEPOSITO');
+  return deps;
+}
+function _cmpDepLabel(d){ return (typeof stockDepLabel === 'function') ? stockDepLabel(d) : (d === 'DEPOSITO' ? 'Depósito Central' : (localLabel(d) || d)); }
+window.cmpInsToggle = async function(){
+  const on = document.getElementById('cmpInsumosOn').checked;
+  const wrap = document.getElementById('cmpInsumosWrap');
+  wrap.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  await cmpInsCargarCache();
+  // depósito
+  const sel = document.getElementById('cmpInsumosDep');
+  if (sel && !sel.dataset.filled) {
+    const deps = _cmpInsDepositos();
+    sel.innerHTML = deps.map(function(d){ return '<option value="' + esc(d) + '">' + esc(_cmpDepLabel(d)) + '</option>'; }).join('');
+    sel.dataset.filled = '1';
+  }
+  document.getElementById('cmpInsDatalist').innerHTML = CMP_INS_ARTS.map(function(a){ return '<option value="' + esc(a.nombre) + '"></option>'; }).join('');
+  if (!CMP_INSUMOS.length) CMP_INSUMOS = [{ articulo_id: null, nombre_factura: '', cantidad: '', precio: '', estado: 'pendiente' }];
+  cmpInsRender();
+};
+window.cmpInsAgregar = function(){ CMP_INSUMOS.push({ articulo_id: null, nombre_factura: '', cantidad: '', precio: '', estado: 'pendiente' }); cmpInsRender(); };
+window.cmpInsQuitar = function(i){ CMP_INSUMOS.splice(i, 1); if (!CMP_INSUMOS.length) CMP_INSUMOS.push({ articulo_id: null, nombre_factura: '', cantidad: '', precio: '', estado: 'pendiente' }); cmpInsRender(); };
+window.cmpInsSetNombre = function(i, v){
+  CMP_INSUMOS[i].nombre_factura = v;
+  const a = CMP_INS_ARTS.find(function(x){ return (x.nombre || '').toLowerCase() === (v || '').trim().toLowerCase(); });
+  if (a) { CMP_INSUMOS[i].articulo_id = a.id; CMP_INSUMOS[i].estado = 'ok'; if (!CMP_INSUMOS[i].precio && a.costo_envase) CMP_INSUMOS[i].precio = a.costo_envase; }
+  else { CMP_INSUMOS[i].articulo_id = null; CMP_INSUMOS[i].estado = 'pendiente'; }
+  cmpInsRender();
+};
+window.cmpInsSetCant = function(i, v){ CMP_INSUMOS[i].cantidad = _parseMoney(v); cmpInsSuma(); };
+window.cmpInsSetPrecio = function(i, v){ CMP_INSUMOS[i].precio = _parseMoney(v); cmpInsSuma(); };
+function cmpInsSuma(){
+  const t = CMP_INSUMOS.reduce(function(s, it){ return s + (parseFloat(it.cantidad) || 0) * (parseFloat(it.precio) || 0); }, 0);
+  const pend = CMP_INSUMOS.filter(function(it){ return !it.articulo_id && ((it.nombre_factura || '').trim() || parseFloat(it.cantidad) > 0); }).length;
+  const el = document.getElementById('cmpInsSuma'); if (el) el.innerHTML = 'Total insumos: <b>' + _cmpMoney(t) + '</b>' + (pend ? ' · <span style="color:var(--c-warning,#c8862b)">' + pend + ' sin enlazar</span>' : '');
+}
+function cmpInsRender(){
+  const cont = document.getElementById('cmpInsumosLista'); if (!cont) return;
+  cont.innerHTML = CMP_INSUMOS.map(function(it, i){
+    const a = it.articulo_id ? CMP_INS_ARTS.find(function(x){ return x.id === it.articulo_id; }) : null;
+    const estado = a ? '<span style="color:#3BA55D;font-size:10.5px"><i class="ti ti-check"></i> ' + esc(a.nombre) + (a.formato ? ' · ' + esc(a.formato) : '') + '</span>' : '<span style="color:var(--c-warning,#c8862b);font-size:10.5px"><i class="ti ti-alert-triangle"></i> sin enlazar al Maestro</span>';
+    return '<div style="border:1px solid var(--c-cream-border);border-radius:8px;padding:7px;margin-bottom:6px">' +
+      '<input list="cmpInsDatalist" placeholder="Insumo (como figura en la factura)…" value="' + esc(it.nombre_factura || '') + '" onchange="cmpInsSetNombre(' + i + ',this.value)" style="width:100%;padding:5px 7px;font-size:12.5px">' +
+      '<div style="margin:3px 0 5px">' + estado + '</div>' +
+      '<div style="display:flex;gap:6px;align-items:center">' +
+        '<input type="text" inputmode="decimal" placeholder="Cant." value="' + esc(it.cantidad) + '" oninput="cmpInsSetCant(' + i + ',this.value)" style="flex:0 0 70px;padding:5px;font-size:12px">' +
+        '<span style="font-size:11px;color:var(--c-muted)">unid. ×</span>' +
+        '<input type="text" inputmode="decimal" placeholder="Precio" value="' + esc(_fmtMoneyStr(it.precio)) + '" oninput="cmpInsSetPrecio(' + i + ',this.value)" onfocus="moneyFocus(this)" onblur="moneyBlur(this)" style="flex:1;padding:5px;font-size:12px">' +
+        '<span style="flex:0 0 96px;text-align:right;font-weight:700;font-size:12px">' + _cmpMoney((parseFloat(it.cantidad) || 0) * (parseFloat(it.precio) || 0)) + '</span>' +
+        '<button type="button" class="btn-ghost" style="padding:4px 7px;color:var(--c-error)" onclick="cmpInsQuitar(' + i + ')"><i class="ti ti-x"></i></button>' +
+      '</div></div>';
+  }).join('');
+  cmpInsSuma();
+}
+// Aplica (o re-aplica) el impacto en stock de los insumos de un comprobante.
+// prevRows = renglones anteriores (para revertir si se está editando).
+async function cmpInsAplicarStock(cmpId, dep, nowRows, prevRows, numero){
+  // 1) Revertir efecto previo (si habia)
+  try {
+    const rev = {};
+    (prevRows || []).forEach(function(r){ if (r.articulo_id) rev[r.articulo_id] = (rev[r.articulo_id] || 0) + (parseFloat(r.cantidad) || 0); });
+    const prevDep = (prevRows && prevRows._dep) || dep;
+    const ids = Object.keys(rev);
+    if (ids.length) {
+      const est = await api('stock_estado?articulo_id=in.(' + ids.join(',') + ')&deposito=eq.' + encodeURIComponent(prevDep) + '&select=id,articulo_id,ingresos') || [];
+      for (let i = 0; i < est.length; i++) { const e = est[i]; await api('stock_estado?id=eq.' + e.id, { method: 'PATCH', body: JSON.stringify({ ingresos: (parseFloat(e.ingresos) || 0) - (rev[e.articulo_id] || 0), actualizado_en: new Date().toISOString() }) }); }
+    }
+    await api('stock_movimientos?referencia_id=eq.' + cmpId + '&tipo=eq.ingreso_factura', { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } });
+  } catch (e) {}
+  // 2) Aplicar efecto nuevo (solo renglones enlazados)
+  try {
+    const add = {};
+    (nowRows || []).forEach(function(r){ if (r.articulo_id && (parseFloat(r.cantidad) || 0) > 0) add[r.articulo_id] = (add[r.articulo_id] || 0) + (parseFloat(r.cantidad) || 0); });
+    const ids = Object.keys(add);
+    if (ids.length) {
+      const est = await api('stock_estado?articulo_id=in.(' + ids.join(',') + ')&deposito=eq.' + encodeURIComponent(dep) + '&select=id,articulo_id,ingresos') || [];
+      const byArt = {}; est.forEach(function(e){ byArt[e.articulo_id] = e; });
+      const now = new Date().toISOString(); const movs = [];
+      for (let k = 0; k < ids.length; k++) {
+        const artId = ids[k], qty = add[artId], e = byArt[artId];
+        if (e) await api('stock_estado?id=eq.' + e.id, { method: 'PATCH', body: JSON.stringify({ ingresos: (parseFloat(e.ingresos) || 0) + qty, actualizado_en: now }) });
+        else await api('stock_estado', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify({ articulo_id: parseInt(artId, 10), deposito: dep, saldo_inicial: 0, ingresos: qty }) });
+        movs.push({ articulo_id: parseInt(artId, 10), deposito: dep, tipo: 'ingreso_factura', cantidad: qty, fecha: now, detalle: numero ? ('Factura ' + numero) : 'Factura', referencia_id: cmpId, creado_por: currentUser ? currentUser.id : null });
+      }
+      if (movs.length) await api('stock_movimientos', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(movs) });
+    }
+  } catch (e) {}
+}
+
 window.cmpOnArchivo = async function(input) {
   const file = input.files && input.files[0]; if (!file) return;
   const est = document.getElementById('cmpAdjEstado');
@@ -6483,6 +6605,8 @@ window.guardarComprobante = async function() {
     adjunto_path: CMP_ADJUNTO_PATH || null,
     es_socios: (function(){ const ids = PLAN_CUENTAS.filter(function(c){ return c.grupo === 'SOCIOS'; }).map(function(c){ return c.id; }); return dist.some(function(d){ return ids.indexOf(d.cuenta_id) >= 0; }); })(),
     es_interno: !!prov.es_deposito,  // compra interna al Depósito Central (se netea en el consolidado)
+    tiene_insumos: !!(document.getElementById('cmpInsumosOn') && document.getElementById('cmpInsumosOn').checked),
+    deposito_insumos: (document.getElementById('cmpInsumosOn') && document.getElementById('cmpInsumosOn').checked) ? ((document.getElementById('cmpInsumosDep') || {}).value || 'DEPOSITO') : null,
     actualizado_en: new Date().toISOString()
   };
   // Bloqueo de duplicados: mismo proveedor + mismo punto de venta + mismo número (la identidad de la factura, sin importar el importe).
@@ -6531,6 +6655,28 @@ window.guardarComprobante = async function() {
     }
     const filas = dist.map(function(d){ return { comprobante_id: cmpId, local: d.local, cuenta_id: d.cuenta_id, monto: conv(d.monto), monto_origen: d.monto }; });
     await api('comprobante_distribuciones', { method: 'POST', body: JSON.stringify(filas) });
+    // ---- Detalle de insumos + impacto en stock ----
+    try {
+      const insOn = rec.tiene_insumos;
+      // renglones anteriores (para revertir stock si se está editando)
+      let prevRows = [];
+      if (CMP_EDIT_ID) { try { prevRows = await api('comprobante_insumos?comprobante_id=eq.' + cmpId + '&select=articulo_id,cantidad') || []; } catch (e) {} }
+      const _cur = CMP_LISTA.find(function(x){ return x.id === cmpId; });
+      prevRows._dep = (_cur && _cur.deposito_insumos) || rec.deposito_insumos;
+      // borrar detalle anterior
+      try { await api('comprobante_insumos?comprobante_id=eq.' + cmpId, { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } }); } catch (e) {}
+      let nowRows = [];
+      if (insOn) {
+        nowRows = (CMP_INSUMOS || []).filter(function(it){ return (it.nombre_factura || '').trim() || (parseFloat(it.cantidad) || 0) > 0; }).map(function(it){
+          const cant = parseFloat(it.cantidad) || 0, pre = parseFloat(it.precio) || 0;
+          return { comprobante_id: cmpId, articulo_id: it.articulo_id || null, nombre_factura: (it.nombre_factura || '').trim() || null, cantidad: cant, precio_unit: pre, monto: Math.round(cant * pre * 100) / 100, estado: it.articulo_id ? 'ok' : 'pendiente' };
+        });
+        if (nowRows.length) await api('comprobante_insumos', { method: 'POST', headers: { 'Prefer': 'return=minimal' }, body: JSON.stringify(nowRows) });
+      }
+      // aplicar/revertir stock
+      await cmpInsAplicarStock(cmpId, rec.deposito_insumos || 'DEPOSITO', nowRows, prevRows, rec.numero);
+      try { await api('comprobantes?id=eq.' + cmpId, { method: 'PATCH', body: JSON.stringify({ insumos_aplicado: insOn && nowRows.some(function(r){ return r.articulo_id; }) }) }); } catch (e) {}
+    } catch (e) { /* el detalle de insumos no frena el guardado del comprobante */ }
     // Aprendizaje: si el proveedor no tiene cuenta por defecto y el comprobante va a una sola cuenta, la guardamos.
     try {
       const cuentasUnicas = Array.from(new Set(dist.map(function(d){ return d.cuenta_id; })));
@@ -6587,6 +6733,15 @@ window.eliminarComprobante = async function(id, refresh) {
       }
     }
     try { await api('movimientos_bancarios?comprobante_id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ comprobante_id: null, estado: 'pendiente' }) }); } catch (e) {}
+    // Revertir impacto de insumos en el stock (si tenía)
+    try {
+      const _c = CMP_LISTA.find(function(x){ return x.id === id; });
+      if (_c && _c.tiene_insumos) {
+        const prev = await api('comprobante_insumos?comprobante_id=eq.' + id + '&select=articulo_id,cantidad') || [];
+        prev._dep = _c.deposito_insumos || 'DEPOSITO';
+        await cmpInsAplicarStock(id, _c.deposito_insumos || 'DEPOSITO', [], prev, null);
+      }
+    } catch (e) {}
     await api('comprobante_distribuciones?comprobante_id=eq.' + id, { method: 'DELETE' });
     await api('comprobantes?id=eq.' + id, { method: 'DELETE' });
     toast('✓ Comprobante anulado', 'success');
