@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261221gj">
+<link rel="stylesheet" href="styles.css?v=20261221gk">
 </head>
 <body>
 
@@ -2144,6 +2144,22 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modalTransferDet">
+  <div class="modal-card" style="max-width:620px">
+    <div class="modal-header">
+      <h2 class="modal-title" id="trDetTitulo">Transferencia</h2>
+      <button class="modal-close" onclick="trCerrarDetalle()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body" id="trDetBody"></div>
+    <div class="modal-actions" style="flex-wrap:wrap;gap:8px">
+      <button class="btn-ghost" onclick="trCerrarDetalle()">Cerrar</button>
+      <button class="btn-ghost" id="trDetImprimir"><i class="ti ti-printer"></i> Imprimir</button>
+      <button class="btn-ghost" id="trDetEditar"><i class="ti ti-pencil"></i> Editar</button>
+      <button class="btn-primary" id="trDetEliminar" style="background:var(--c-error,#b3261e)"><i class="ti ti-trash"></i> Eliminar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modalGA">
   <div class="modal-card cierre-card">
     <div class="modal-header">
@@ -3181,6 +3197,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261221gj"></script>
+<script src="app.js?v=20261221gk"></script>
 </body>
 </html>
