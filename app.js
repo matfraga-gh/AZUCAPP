@@ -7735,7 +7735,7 @@ window.aprobarComprobante = async function(id) {
 // ============================================
 // CONCILIACIÓN BANCARIA (Fase B — tramo 1: importar extractos)
 // ============================================
-let CONC_PREVIEW = [], CONC_LISTA = [], CONC_MEDIOS = [], CONC_REGLAS = [], CONC_CAT_ID = null, CONC_VISTA = 'debitos', CONC_CRED_ID = null, CONC_ESTADO = 'pendiente';
+let CONC_PREVIEW = [], CONC_LISTA = [], CONC_MEDIOS = [], CONC_REGLAS = [], CONC_CAT_ID = null, CONC_VISTA = 'debitos', CONC_CRED_ID = null, CONC_ESTADO = 'pendiente', CONC_EXP_DESDE = '', CONC_EXP_HASTA = '';
 const CONC_FUENTES = { credicoop: 'Banco Credicoop', macro: 'Banco Macro', mercadopago: 'Mercado Pago' };
 const CONC_CRED_TIPOS = ['Acreditación de ventas (tarjetas/QR)', 'Propinas', 'Transferencia de cliente', 'Préstamo recibido', 'Reintegro', 'Otro'];
 async function openConciliacion() {
@@ -7870,8 +7870,50 @@ function _concEstadoToggle(arr){
   const p = arr.filter(function(m){ return m.estado === 'pendiente'; }).length;
   const c = arr.filter(function(m){ return m.estado === 'conciliado'; }).length;
   const b = function(v, lbl){ return '<button class="btn-ghost" style="padding:4px 11px;font-size:12px;border-radius:12px;' + (CONC_ESTADO === v ? 'background:var(--c-cream);color:#2b2017;font-weight:700' : '') + '" onclick="concSetEstado(\'' + v + '\')">' + lbl + '</button>'; };
-  return '<div style="display:flex;gap:6px;margin-bottom:8px">' + b('pendiente', 'Pendientes (' + p + ')') + b('conciliado', 'Conciliados (' + c + ')') + '</div>';
+  let html = '<div style="display:flex;gap:6px;margin-bottom:8px">' + b('pendiente', 'Pendientes (' + p + ')') + b('conciliado', 'Conciliados (' + c + ')') + '</div>';
+  if (CONC_ESTADO === 'conciliado') {
+    html += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;background:rgba(255,255,255,.03);border:1px solid var(--c-cream-border);border-radius:8px;padding:7px 9px">' +
+      '<span style="font-size:11.5px;color:var(--c-sand)">Reporte por período:</span>' +
+      '<input type="date" id="concExpDesde" value="' + esc(CONC_EXP_DESDE) + '" style="padding:4px 6px;font-size:12px">' +
+      '<span style="font-size:11.5px;color:var(--c-sand)">a</span>' +
+      '<input type="date" id="concExpHasta" value="' + esc(CONC_EXP_HASTA) + '" style="padding:4px 6px;font-size:12px">' +
+      '<button class="btn-ghost" style="padding:4px 10px;font-size:12px" onclick="descargarConciliacionesExcel()"><i class="ti ti-file-spreadsheet"></i> Exportar Excel</button>' +
+    '</div>';
+  }
+  return html;
 }
+window.descargarConciliacionesExcel = async function(){
+  const de = (document.getElementById('concExpDesde') || {}).value || '';
+  const ha = (document.getElementById('concExpHasta') || {}).value || '';
+  CONC_EXP_DESDE = de; CONC_EXP_HASTA = ha;
+  let rows = CONC_LISTA.filter(function(m){ return m.estado === 'conciliado'; });
+  if (de) rows = rows.filter(function(m){ return (m.fecha || '') >= de; });
+  if (ha) rows = rows.filter(function(m){ return (m.fecha || '') <= ha; });
+  if (!rows.length) { toast('No hay conciliaciones en ese período', 'error'); return; }
+  rows.sort(function(a, b){ return (a.fecha || '').localeCompare(b.fecha || ''); });
+  const rzMap = {}; (CMP_RAZONES || []).forEach(function(r){ rzMap[r.id] = r.nombre; });
+  const filas = rows.map(function(m){
+    const clasif = m.orden_pago_id ? (m.nota || 'Pago de orden') : (m.cuenta_id ? _nombreCuenta(m.cuenta_id) : (m.nota || ''));
+    return {
+      'Fecha': m.fecha || '',
+      'Razón social': rzMap[m.razon_social_id] || '',
+      'Tipo': (parseFloat(m.importe) || 0) < 0 ? 'Débito' : 'Crédito',
+      'Descripción': m.descripcion || '',
+      'Referencia': m.referencia || '',
+      'Importe': Math.round((parseFloat(m.importe) || 0) * 100) / 100,
+      'Clasificación': clasif,
+      'Local': m.local ? (localLabel(m.local) || m.local) : '',
+      'Nota': m.nota || ''
+    };
+  });
+  const totDeb = rows.filter(function(m){ return m.importe < 0; }).reduce(function(s, m){ return s + (parseFloat(m.importe) || 0); }, 0);
+  const totCred = rows.filter(function(m){ return m.importe > 0; }).reduce(function(s, m){ return s + (parseFloat(m.importe) || 0); }, 0);
+  filas.push({});
+  filas.push({ 'Fecha': 'TOTALES', 'Descripción': rows.length + ' movimientos', 'Importe': Math.round((totDeb + totCred) * 100) / 100, 'Clasificación': 'Débitos ' + Math.round(totDeb) + ' · Créditos ' + Math.round(totCred) });
+  const nombre = 'Conciliaciones_' + (de || 'inicio') + '_a_' + (ha || 'hoy') + '.xlsx';
+  try { await exportarAExcel(nombre, [{ nombre: 'Conciliaciones', filas: filas }]); }
+  catch (e) { toast('No se pudo exportar: ' + ((e && e.message) || e), 'error'); }
+};
 function _concTabs() {
   const tab = function(v, lbl){ return '<button class="btn-ghost" style="padding:5px 14px;border-radius:14px;font-size:12px;' + (CONC_VISTA === v ? 'background:var(--c-cream);color:#2b2017;font-weight:700' : '') + '" onclick="concSetVista(\'' + v + '\')">' + lbl + '</button>'; };
   return '<div style="display:flex;gap:6px;margin:14px 0 8px">' + tab('debitos', 'Débitos (pagos/gastos)') + tab('creditos', 'Créditos (ingresos)') + '</div>';
