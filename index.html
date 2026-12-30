@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261229hl">
+<link rel="stylesheet" href="styles.css?v=20261230hm">
 </head>
 <body>
 
@@ -1639,6 +1639,7 @@
       <div class="cierre-section">
         <div class="cierre-section-title"><i class="ti ti-cash"></i> Efectivo (cantidad de billetes)</div>
         <div class="billete-grid" id="cierreBilletes"></div>
+        <div id="subEfectivo" style="display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:var(--c-sand)"><span>Subtotal efectivo</span><b style="color:var(--c-cream)">$0</b></div>
       </div>
 
       <div class="cierre-section">
@@ -1649,6 +1650,7 @@
           <label class="field"><span class="field-label">BRL</span><input type="number" min="0" step="any" id="cierreBrl" placeholder="0" oninput="recalcCierre()"></label>
         </div>
         <div class="cierre-hint" id="cierreTcHint"></div>
+        <div id="subExtranjera" style="display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px;color:var(--c-sand)"><span>Subtotal moneda extranjera (en $)</span><b style="color:var(--c-cream)">$0</b></div>
       </div>
 
       <div class="cierre-section">
@@ -1657,6 +1659,7 @@
           <label class="field"><span class="field-label">Tarjeta</span><input type="text" inputmode="decimal" id="cierreTarjeta" placeholder="$ 0" oninput="recalcCierre()"></label>
           <label class="field"><span class="field-label">Transferencia</span><input type="text" inputmode="decimal" id="cierreTransf" placeholder="$ 0" oninput="recalcCierre()"></label>
         </div>
+        <div id="subElectronico" style="display:flex;justify-content:space-between;margin-top:6px;font-size:12.5px;color:var(--c-sand)"><span>Subtotal electrónicos</span><b style="color:var(--c-cream)">$0</b></div>
       </div>
 
       <label class="field" style="margin-top:4px"><span class="field-label">Retención administración (%)</span>
@@ -3223,6 +3226,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261229hl"></script>
+<script src="app.js?v=20261230hm"></script>
 </body>
 </html>
