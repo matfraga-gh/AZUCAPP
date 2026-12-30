@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261230hm">
+<link rel="stylesheet" href="styles.css?v=20261230hn">
 </head>
 <body>
 
@@ -1861,9 +1861,41 @@
         </label>
       </div>
       <div class="field-hint" id="gestStatus" style="margin-top:10px"></div>
+      <div style="height:1px;background:var(--c-cream-border);margin:16px 0"></div>
+      <div class="est-section-title">Reportes personalizados</div>
+      <p class="field-hint">Armá un Excel eligiendo período, locales, cuentas y disposición (por mes o por local).</p>
+      <button type="button" class="btn-primary" onclick="cerrarGestionEst(); abrirReportes();" style="margin-top:8px"><i class="ti ti-file-spreadsheet"></i> Armar reporte</button>
     </div>
     <div class="modal-actions">
       <button class="btn-ghost" onclick="cerrarGestionEst()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalReportes">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 class="modal-title">Reporte personalizado</h2>
+      <button class="modal-close" onclick="cerrarReportes()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px">
+        <label class="field" style="flex:1"><span class="field-label">Desde (mes)</span><input type="month" id="repDesde"></label>
+        <label class="field" style="flex:1"><span class="field-label">Hasta (mes)</span><input type="month" id="repHasta"></label>
+      </div>
+      <div style="display:flex;gap:8px">
+        <label class="field" style="flex:1"><span class="field-label">Nivel de detalle</span><select id="repNivel"><option value="subcuenta">Subcuenta</option><option value="cuenta">Cuenta</option><option value="capitulo">Capítulo</option></select></label>
+        <label class="field" style="flex:1"><span class="field-label">Disposición</span><select id="repDisp"><option value="meses">Un mes por columna</option><option value="locales">Un local por columna</option></select></label>
+      </div>
+      <div class="field-label" style="margin-top:8px">Locales</div>
+      <div id="repLocales" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
+      <div class="field-label" style="margin-top:12px">Capítulos</div>
+      <div id="repGrupos" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px"></div>
+      <div class="field-hint" id="repStatus" style="margin-top:10px"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="cerrarReportes()">Cerrar</button>
+      <button class="btn-primary" onclick="repGenerar()"><i class="ti ti-download"></i> Descargar Excel</button>
     </div>
   </div>
 </div>
@@ -3226,6 +3258,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261230hm"></script>
+<script src="app.js?v=20261230hn"></script>
 </body>
 </html>
