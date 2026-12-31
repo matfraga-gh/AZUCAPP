@@ -19,7 +19,7 @@
 
 <link rel="stylesheet" href="https://unpkg.com/@tabler/icons-webfont@3.34.1/dist/tabler-icons.min.css">
 
-<link rel="stylesheet" href="styles.css?v=20261231ho">
+<link rel="stylesheet" href="styles.css?v=20261231hq">
 </head>
 <body>
 
@@ -1864,7 +1864,7 @@
       <div style="height:1px;background:var(--c-cream-border);margin:16px 0"></div>
       <div class="est-section-title">Reportes personalizados</div>
       <p class="field-hint">Armá un Excel eligiendo período, locales, cuentas y disposición (por mes o por local).</p>
-      <button type="button" class="btn-primary" onclick="cerrarGestionEst(); abrirReportes();" style="margin-top:8px"><i class="ti ti-file-spreadsheet"></i> Armar reporte</button>
+      <button type="button" class="btn-primary" onclick="cerrarGestionEst(); abrirRepDetalle();" style="margin-top:8px"><i class="ti ti-file-spreadsheet"></i> Armar reporte</button>
     </div>
     <div class="modal-actions">
       <button class="btn-ghost" onclick="cerrarGestionEst()">Cerrar</button>
@@ -1896,6 +1896,30 @@
     <div class="modal-actions">
       <button class="btn-ghost" onclick="cerrarReportes()">Cerrar</button>
       <button class="btn-primary" onclick="repGenerar()"><i class="ti ti-download"></i> Descargar Excel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalRepDetalle">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 class="modal-title">Reporte de subcuentas e insumos</h2>
+      <button class="modal-close" onclick="cerrarRepDetalle()" aria-label="Cerrar"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="modal-body">
+      <p class="field-hint">Una fila por subcuenta (e insumo) de cada comprobante, con su neto. Filtrá y descargá el Excel.</p>
+      <div style="display:flex;gap:8px">
+        <label class="field" style="flex:1"><span class="field-label">Fecha desde</span><input type="date" id="rdDesde"></label>
+        <label class="field" style="flex:1"><span class="field-label">Fecha hasta</span><input type="date" id="rdHasta"></label>
+      </div>
+      <label class="field"><span class="field-label">Local</span><select id="rdLocal"><option value="">Todos</option></select></label>
+      <label class="field"><span class="field-label">Subcuenta</span><select id="rdSubcuenta"><option value="">Todas</option></select></label>
+      <label class="field"><span class="field-label">Insumo</span><input id="rdInsumo" list="rdInsumoList" placeholder="Todos (o escribí para elegir uno)" autocomplete="off"><datalist id="rdInsumoList"></datalist></label>
+      <div class="field-hint" id="rdStatus" style="margin-top:10px"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="cerrarRepDetalle()">Cerrar</button>
+      <button class="btn-primary" onclick="repDetalleGenerar()"><i class="ti ti-download"></i> Descargar Excel</button>
     </div>
   </div>
 </div>
@@ -3258,6 +3282,6 @@
 
 <!-- Librería para exportar a Excel (SheetJS) -->
 <script src="https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="app.js?v=20261231ho"></script>
+<script src="app.js?v=20261231hq"></script>
 </body>
 </html>
